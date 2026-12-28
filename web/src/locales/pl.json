@@ -937,7 +937,7 @@
   "filter.update": "Zaktualizuj filtr",
   "forgotten.again": "Uzyskaj nowy link",
   "forgotten.back": "Wróć do logowania",
-  "forgotten.off": "Ten serwer nie może wysyłać linków do haseł. Poproś o link administratora.",
+  "forgotten.off": "Ten serwer nie może wysyłać linków do ustawienia hasła. Poproś administratora o link.",
   "forgotten.send": "Wyślij link",
   "forgotten.sent": "Jeśli {address} należy do jakiegoś konta, e-mail jest już w drodze. Może to potrwać kilka minut. Sprawdź też folder ze spamem.",
   "forgotten.text": "Wpisz adres e-mail swojego konta. Otrzymasz link do ustawienia nowego hasła.",

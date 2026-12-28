@@ -937,7 +937,7 @@
   "filter.update": "Aktualizovat filtr",
   "forgotten.again": "Získat nový odkaz",
   "forgotten.back": "Zpět na přihlášení",
-  "forgotten.off": "Tento server nemůže posílat odkazy k heslům. Požádejte o odkaz správce.",
+  "forgotten.off": "Tento server nemůže posílat odkazy k nastavení hesla. Požádejte správce o odkaz.",
   "forgotten.send": "Odeslat odkaz",
   "forgotten.sent": "Pokud {address} patří k nějakému účtu, e-mail je na cestě. Může to trvat několik minut. Podívejte se i do složky se spamem.",
   "forgotten.text": "Zadejte e-mailovou adresu svého účtu. Dostanete odkaz k nastavení nového hesla.",

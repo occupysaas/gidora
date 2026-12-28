@@ -937,7 +937,7 @@
   "filter.update": "Ažuriraj filtar",
   "forgotten.again": "Zatraži novu poveznicu",
   "forgotten.back": "Natrag na prijavu",
-  "forgotten.off": "Ovaj poslužitelj ne može slati poveznice za lozinke. Zatražite je od administratora.",
+  "forgotten.off": "Ovaj poslužitelj ne može slati poveznice za postavljanje lozinke. Zatražite poveznicu od administratora.",
   "forgotten.send": "Pošalji poveznicu",
   "forgotten.sent": "Ako {address} pripada nekom računu, e-poruka je na putu. To može potrajati nekoliko minuta. Pogledajte i mapu s neželjenom poštom.",
   "forgotten.text": "Unesite adresu e-pošte svog računa. Dobit ćete poveznicu za postavljanje nove lozinke.",

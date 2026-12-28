@@ -937,7 +937,7 @@
   "filter.update": "필터 업데이트",
   "forgotten.again": "새 링크 받기",
   "forgotten.back": "로그인으로 돌아가기",
-  "forgotten.off": "이 서버에서는 비밀번호 링크를 보낼 수 없습니다. 관리자에게 요청하세요.",
+  "forgotten.off": "이 서버에서는 비밀번호 설정 링크를 보낼 수 없습니다. 관리자에게 요청하세요.",
   "forgotten.send": "링크 보내기",
   "forgotten.sent": "{address} 주소를 사용하는 계정이 있으면 이메일이 곧 도착합니다. 몇 분 정도 걸릴 수 있습니다. 스팸함도 확인하세요.",
   "forgotten.text": "계정의 이메일 주소를 입력하세요. 새 비밀번호를 설정하는 링크를 보내 드립니다.",

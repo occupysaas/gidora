@@ -736,7 +736,7 @@
   "email.failed": "Viestiä ei lähetetty. Syy englanniksi:",
   "email.fixed": "Näitä asetuksia voi muuttaa vain siellä, missä palvelinta ajetaan.",
   "email.forgotten": "Aseta uusi salasana Gidoraan",
-  "email.forgottenNote": "Linkki toimii kerran tunnin ajan. Jos et pyytänyt sitä, voit jättää tämän viestin huomiotta. Salasanasi pysyy ennallaan.",
+  "email.forgottenNote": "Linkki toimii kerran tunnin kuluessa. Jos et pyytänyt sitä, voit jättää tämän viestin huomiotta. Salasanasi pysyy ennallaan.",
   "email.from": "Lähettäjä",
   "email.invitation": "{actor} lisäsi sinut Gidoraan",
   "email.link": "{actor} lähetti sinulle linkin Gidoran salasanan asettamiseen",

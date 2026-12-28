@@ -115,7 +115,8 @@ func (s *Service) SendForgotten(ctx context.Context, email, language, site strin
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "DELETE FROM password_requests WHERE created_at <= clock_timestamp() - $1::interval", forgottenLife); err != nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM password_requests WHERE hash IN (SELECT hash FROM password_requests
+			WHERE created_at <= clock_timestamp() - $1::interval FOR UPDATE SKIP LOCKED)`, forgottenLife); err != nil {
 			return err
 		}
 		// For someone who only uses a provider this remembers the email too. Nobody

@@ -736,7 +736,7 @@
   "email.failed": "Le message n’a pas été envoyé. La raison, en anglais :",
   "email.fixed": "Ces réglages ne peuvent être modifiés que sur le serveur lui-même.",
   "email.forgotten": "Définir un nouveau mot de passe pour Gidora",
-  "email.forgottenNote": "Le lien fonctionne une seule fois, pendant une heure. Si vous ne l’avez pas demandé, ignorez ce message. Votre mot de passe reste inchangé.",
+  "email.forgottenNote": "Le lien peut être utilisé une seule fois dans l’heure qui suit. Si vous ne l’avez pas demandé, ignorez ce message. Votre mot de passe reste inchangé.",
   "email.from": "Expéditeur",
   "email.invitation": "{actor} vous a ajouté(e) à Gidora",
   "email.link": "{actor} vous a envoyé un lien pour définir votre mot de passe Gidora",

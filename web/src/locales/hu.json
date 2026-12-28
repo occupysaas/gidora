@@ -937,7 +937,7 @@
   "filter.update": "Szűrő frissítése",
   "forgotten.again": "Új hivatkozás kérése",
   "forgotten.back": "Vissza a bejelentkezéshez",
-  "forgotten.off": "Ez a szerver nem tud jelszóhoz hivatkozást küldeni. Kérjen egyet egy adminisztrátortól.",
+  "forgotten.off": "Ez a szerver nem tud jelszóbeállító hivatkozásokat küldeni. Kérjen egyet egy adminisztrátortól.",
   "forgotten.send": "Hivatkozás küldése",
   "forgotten.sent": "Ha a(z) {address} címhez tartozik fiók, az e-mail már úton van. Ez néhány percig tarthat. Nézze meg a levélszemét mappát is.",
   "forgotten.text": "Adja meg a fiókja e-mail-címét. Kap egy hivatkozást, amellyel új jelszót állíthat be.",

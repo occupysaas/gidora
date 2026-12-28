@@ -736,7 +736,7 @@
   "email.failed": "No se envió el mensaje. El motivo, en inglés:",
   "email.fixed": "Esta configuración solo se puede cambiar donde se ejecuta el servidor.",
   "email.forgotten": "Establecer una nueva contraseña para Gidora",
-  "email.forgottenNote": "El enlace funciona una sola vez, durante una hora. Si no lo ha pedido, ignore este mensaje. Su contraseña no cambia.",
+  "email.forgottenNote": "El enlace funciona una sola vez en un plazo de una hora. Si no lo ha pedido, ignore este mensaje. Su contraseña no cambia.",
   "email.from": "Remitente",
   "email.invitation": "{actor} le dio acceso a Gidora",
   "email.link": "{actor} le envió un enlace para establecer su contraseña de Gidora",

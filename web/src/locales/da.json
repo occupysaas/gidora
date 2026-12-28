@@ -937,7 +937,7 @@
   "filter.update": "Opdater filter",
   "forgotten.again": "Få et nyt link",
   "forgotten.back": "Tilbage til login",
-  "forgotten.off": "Denne server kan ikke sende links til adgangskoder. Bed en administrator om et.",
+  "forgotten.off": "Denne server kan ikke sende adgangskodelinks. Bed en administrator om et.",
   "forgotten.send": "Send link",
   "forgotten.sent": "Hvis {address} hører til en konto, er der en e-mail på vej. Det kan tage nogle minutter. Se også i mappen med spam.",
   "forgotten.text": "Indtast e-mailadressen til din konto. Du får et link til at vælge en ny adgangskode.",

@@ -736,7 +736,7 @@
   "email.failed": "No s’ha enviat el missatge. El motiu, en anglès:",
   "email.fixed": "Aquesta configuració només es pot canviar al lloc on s’executa el servidor.",
   "email.forgotten": "Definiu una contrasenya nova per a Gidora",
-  "email.forgottenNote": "L’enllaç funciona una sola vegada, durant una hora. Si no l’heu demanat, ignoreu aquest missatge. La vostra contrasenya no canvia.",
+  "email.forgottenNote": "L’enllaç es pot utilitzar una sola vegada dins de l’hora següent. Si no l’heu demanat, ignoreu aquest missatge. La vostra contrasenya no canvia.",
   "email.from": "Remitent",
   "email.invitation": "{actor} us ha afegit a Gidora",
   "email.link": "{actor} us ha enviat un enllaç per definir la contrasenya de Gidora",

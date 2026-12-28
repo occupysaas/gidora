@@ -736,7 +736,7 @@
   "email.failed": "Mesajul nu a fost trimis. Motivul, în engleză:",
   "email.fixed": "Aceste setări pot fi modificate doar acolo unde rulează serverul.",
   "email.forgotten": "Setați o parolă nouă pentru Gidora",
-  "email.forgottenNote": "Linkul funcționează o singură dată, timp de o oră. Dacă nu l-ați cerut, ignorați acest mesaj. Parola rămâne neschimbată.",
+  "email.forgottenNote": "Linkul poate fi folosit o singură dată în decurs de o oră. Dacă nu l-ați cerut, ignorați acest mesaj. Parola rămâne neschimbată.",
   "email.from": "Expeditor",
   "email.invitation": "{actor} v-a adăugat în Gidora",
   "email.link": "{actor} v-a trimis un link pentru a vă seta parola Gidora",

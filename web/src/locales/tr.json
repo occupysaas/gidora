@@ -937,7 +937,7 @@
   "filter.update": "Filtreyi güncelle",
   "forgotten.again": "Yeni bağlantı al",
   "forgotten.back": "Oturum açmaya dön",
-  "forgotten.off": "Bu sunucu parola bağlantısı gönderemiyor. Bir yöneticiden isteyin.",
+  "forgotten.off": "Bu sunucu parola belirleme bağlantısı gönderemiyor. Bir yöneticiden bağlantı isteyin.",
   "forgotten.send": "Bağlantı gönder",
   "forgotten.sent": "{address} bir hesaba aitse e-posta yolda. Bu birkaç dakika sürebilir. Spam klasörünüze de bakın.",
   "forgotten.text": "Hesabınızın e-posta adresini girin. Yeni bir parola belirlemek için bağlantı alacaksınız.",

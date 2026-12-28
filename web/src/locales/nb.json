@@ -937,7 +937,7 @@
   "filter.update": "Oppdater filter",
   "forgotten.again": "Få en ny lenke",
   "forgotten.back": "Tilbake til innlogging",
-  "forgotten.off": "Denne serveren kan ikke sende lenker for passord. Be en administrator om en.",
+  "forgotten.off": "Denne serveren kan ikke sende passordlenker. Be en administrator om en.",
   "forgotten.send": "Send lenke",
   "forgotten.sent": "Hvis {address} tilhører en konto, er en e-post på vei. Det kan ta noen minutter. Se også i søppelpostmappen.",
   "forgotten.text": "Skriv inn e-postadressen til kontoen din. Du får en lenke for å velge et nytt passord.",

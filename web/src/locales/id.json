@@ -937,7 +937,7 @@
   "filter.update": "Perbarui filter",
   "forgotten.again": "Dapatkan tautan baru",
   "forgotten.back": "Kembali ke halaman masuk",
-  "forgotten.off": "Server ini tidak dapat mengirim tautan kata sandi. Mintalah kepada administrator.",
+  "forgotten.off": "Server ini tidak dapat mengirim tautan untuk menetapkan kata sandi. Minta tautan kepada administrator.",
   "forgotten.send": "Kirim tautan",
   "forgotten.sent": "Jika {address} terdaftar pada sebuah akun, email sedang dikirim. Proses ini mungkin memerlukan beberapa menit. Periksa juga folder spam Anda.",
   "forgotten.text": "Masukkan alamat email akun Anda. Anda akan menerima tautan untuk mengatur kata sandi baru.",
