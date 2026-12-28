@@ -77,6 +77,9 @@ Google's and Microsoft's public developer documentation describe it.
   the number of older ones. Without anything to say there is no email.
 - **Password links**, when an administrator chooses **Send by email** after adding
   a person or resetting a password.
+- **Links for a forgotten password**, when someone asks for one on the sign-in page. The
+  link works once within an hour, and an account gets at most one such email in 5 minutes.
+  Someone who only signs in through a provider gets a message that says so, without a link.
 - **Invitations**, where passwords are turned off. Adding a person gives no password
   link there, because the account is all they need. The dialog offers **Send by email**
   instead. The email says who added them and has a button to the sign-in page. It has
@@ -87,7 +90,7 @@ On their account page, people choose events, also for single projects, and when 
 arrive: at once or once a day, in which time zone, and quiet hours in which nothing is
 sent. What waited comes as one summary when the quiet hours end. They can turn off all of
 this email there, or with the link in every email, which also stops the summary.
-Password links and invitations are always sent right away. The demo's made-up people
+Password links, also for a forgotten password, and invitations are always sent right away. The demo's made-up people
 get no email.
 
 The log has the reasons for failed emails. It can contain the mail server's

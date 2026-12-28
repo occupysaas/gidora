@@ -58,6 +58,7 @@ export const router = createRouter({
     { path: '/fields/:id', name: 'choices', meta: { title: 'fields.choices' }, component: () => import('./fields/ChoicesPage.vue') },
     { path: '/fields/:id/settings', name: 'fieldSettings', meta: { title: 'fields.settings' }, component: () => import('./fields/SettingsPage.vue') },
     { path: '/workflows/:id?/:draft(draft)?', meta: { title: 'workflow.title' }, component: () => import('./workflows/WorkflowsPage.vue') },
+    { path: '/forgotten-password', meta: { title: 'signIn.forgotten', public: true }, component: () => import('./pages/ForgottenPasswordPage.vue') },
     { path: '/password', meta: { title: 'password.set', public: true }, component: PasswordForm, props: { reset: true } },
     { path: '/browse/:key', meta: { title: 'issue.title' }, component: () => import('./issues/IssuePage.vue') },
     { path: '/deleted-projects', name: 'deletedProjects', meta: { title: 'trash.title' }, component: () => import('./projects/DeletedProjectsPage.vue') },

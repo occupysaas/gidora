@@ -24,6 +24,7 @@ const inPage = {
   'automation/RuleTrial.vue': 'only tries a rule and changes nothing',
   'issues/CommentForm.vue': 'writes on the issue that people are reading',
   'pages/ComponentsPage.vue': 'shows how form rows look',
+  'pages/ForgottenPasswordPage.vue': 'only asks for an email',
   'pages/SignInPage.vue': 'signs in',
   'people/AuditPage.vue': 'filters a list',
   'people/JiraImport.vue': 'leads through the steps of an import',

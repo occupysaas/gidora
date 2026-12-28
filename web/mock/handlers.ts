@@ -628,7 +628,7 @@ export const handlers: Handlers = {
   ...workflowHandlers(findProject, record),
   ...issueOperations(findIssue, record),
   ...draftHandlers(record),
-  getOidc: ({ state }) => ({ passwords: state.signInSettings.passwords, providers: state.providers }),
+  getOidc: ({ state }) => ({ passwords: state.signInSettings.passwords, forgotten: state.signInSettings.passwords, providers: state.providers }),
   getSignInSettings: ({ state }) => {
     admin(state)
     const providers = state.providers.map((p) => ({ ...p, groupsClaim: 'groups', signOut: state.signsOutThere.has(p.id) }))
@@ -780,6 +780,12 @@ export const handlers: Handlers = {
     passwordsAllowed(state)
     if (!body.current || (state.passwords.has(state.me) && state.passwords.get(state.me) !== hash(body.current))) throw new ApiError(400, 'Check your current password.')
     setPassword(state, state.me, body.password)
+    return undefined
+  },
+  // The mock sends no emails, so it only checks the request.
+  forgottenPassword: ({ state, body }) => {
+    passwordsAllowed(state)
+    if (!/^[^\s@]+@[^\s@]+$/.test(body.email.trim())) throw new ApiError(400, '', { email: 'Enter a valid email address.' })
     return undefined
   },
   resetPassword: ({ state, body }) => {

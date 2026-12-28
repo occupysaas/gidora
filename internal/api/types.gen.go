@@ -8556,6 +8556,14 @@ type FilterSubscriptionsList struct {
 	StartIndex *int32                `json:"start-index,omitempty"`
 }
 
+// ForgottenPassword defines model for ForgottenPassword.
+type ForgottenPassword struct {
+	Email string `json:"email"`
+
+	// Language For the email, if the person hasn't chosen a language, such as pt-BR.
+	Language *string `json:"language,omitempty"`
+}
+
 // FoundGroup defines model for FoundGroup.
 type FoundGroup struct {
 	AvatarUrl *string              `json:"avatarUrl,omitempty"`
@@ -17540,6 +17548,9 @@ type ResetPasswordJSONRequestBody = PasswordReset
 
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = PasswordChange
+
+// ForgottenPasswordJSONRequestBody defines body for ForgottenPassword for application/json ContentType.
+type ForgottenPasswordJSONRequestBody = ForgottenPassword
 
 // InvitePersonJSONRequestBody defines body for InvitePerson for application/json ContentType.
 type InvitePersonJSONRequestBody = Invitation

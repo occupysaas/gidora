@@ -5,8 +5,11 @@ up to 15 minutes. There are further limits for all accounts from one address and
 account from all addresses, of 100 each. Nothing has to be turned on.
 
 A browser in which someone has signed in before has its own limit, so nobody can
-lock them out by trying passwords elsewhere. In a new browser they can wait, or ask an
-administrator for a link to set a password.
+lock them out by trying passwords elsewhere. In a new browser they can wait, or set a new password with a link:
+from **Forgot your password?** if [email](email.md) is set up, or from an administrator.
+
+Asking for such links is limited too: 5 in 15 minutes for one address from one network
+address, and 20 for all addresses from it.
 
 Administrators see it in the administration log, under “Sign-in settings”, with the
 account and the network address.

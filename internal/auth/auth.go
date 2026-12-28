@@ -78,6 +78,8 @@ type Service struct {
 	Proxies []netip.Prefix
 	// openID is set by OIDCRoutes.
 	openID *openID
+	// waiting and sending have a place for each email about a forgotten password.
+	waiting, sending chan struct{}
 }
 
 var errSignIn = httpapi.Fail(http.StatusUnauthorized, "Sign in, or send an email address and API token that work.")

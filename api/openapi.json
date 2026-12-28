@@ -36204,11 +36204,16 @@
                   "type": "object",
                   "required": [
                     "passwords",
+                    "forgotten",
                     "providers"
                   ],
                   "properties": {
                     "passwords": {
                       "type": "boolean"
+                    },
+                    "forgotten": {
+                      "type": "boolean",
+                      "description": "Whether the server can send a link to someone who forgot their password."
                     },
                     "providers": {
                       "type": "array",
@@ -36619,6 +36624,42 @@
         },
         "x-source": "Gidora's own operation",
         "x-gidora-item": "P2",
+        "security": []
+      }
+    },
+    "/rest/gidora/1/password/forgotten": {
+      "post": {
+        "operationId": "forgottenPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgottenPassword"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "L9",
         "security": []
       }
     },
@@ -46370,6 +46411,22 @@
           }
         },
         "type": "object"
+      },
+      "ForgottenPassword": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "description": "For the email, if the person hasn't chosen a language, such as pt-BR."
+          }
+        }
       },
       "FoundGroup": {
         "additionalProperties": false,

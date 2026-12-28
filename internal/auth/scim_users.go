@@ -494,6 +494,11 @@ func (c *scimCaller) save(ctx context.Context, tx pgx.Tx, id string, u *scimUser
 		reset_until = CASE WHEN $4 THEN reset_until END WHERE account_id = $1`, id, email, name, same); err != nil {
 		return err
 	}
+	if !same {
+		if _, err := tx.Exec(ctx, "DELETE FROM password_requests WHERE account_id = $1", id); err != nil {
+			return err
+		}
+	}
 	var kind *string
 	if u.email != "" {
 		kind = &u.emailType

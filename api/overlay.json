@@ -515,6 +515,22 @@
         }
       }
     },
+    "ForgottenPassword": {
+      "type": "object",
+      "required": [
+        "email"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string",
+          "description": "For the email, if the person hasn't chosen a language, such as pt-BR."
+        }
+      }
+    },
     "PasswordReset": {
       "type": "object",
       "required": [
@@ -5295,6 +5311,32 @@
         "security": []
       }
     },
+    "/rest/gidora/1/password/forgotten": {
+      "post": {
+        "operationId": "forgottenPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgottenPassword"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {},
+          "400": {},
+          "403": {},
+          "409": {},
+          "429": {}
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "L9",
+        "security": []
+      }
+    },
     "/rest/gidora/1/oidc": {
       "get": {
         "operationId": "getOidc",
@@ -5306,11 +5348,16 @@
                   "type": "object",
                   "required": [
                     "passwords",
+                    "forgotten",
                     "providers"
                   ],
                   "properties": {
                     "passwords": {
                       "type": "boolean"
+                    },
+                    "forgotten": {
+                      "type": "boolean",
+                      "description": "Whether the server can send a link to someone who forgot their password."
                     },
                     "providers": {
                       "type": "array",
