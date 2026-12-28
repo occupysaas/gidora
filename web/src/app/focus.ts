@@ -6,6 +6,9 @@ const lost = () => {
   return !at || at === document.body || !at.checkVisibility()
 }
 
+/** The heading of the page, or of the ticket in a dialog over it. */
+export const pageHeading = () => [...document.querySelectorAll<HTMLElement>('main h1')].at(-1)
+
 /** Moves the focus on when what had it is gone. */
 export async function catchFocus(target: () => HTMLElement | null | undefined) {
   // By the next frame, a dialog that was closing has given its focus back.

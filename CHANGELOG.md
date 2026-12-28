@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A click on a card opens the ticket [in a dialog](docs/designs/u5-ticket-dialog.md) over the board or the backlog. Back closes it, and its number leads to its own page.
 - Cards on the board and in the backlog are simply dragged: with a mouse from anywhere on the card, and on a phone after holding it for a moment. The Move button is gone from sight. It appears when the keyboard reaches it.
 - [Restoring a copy](README.md#restore-a-copy) is described step by step, and was tried with files in the database and in a bucket.
 - `compose.yaml` passes on the settings for a [bucket](README.md#store-files-in-a-bucket).

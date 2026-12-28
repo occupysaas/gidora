@@ -4,6 +4,7 @@ import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Schemas } from '../api/client'
+import TicketDialog from '../issues/TicketDialog.vue'
 import { catchFocus } from '../app/focus'
 import { pageTitle } from '../app/title'
 import { useNames } from '../issues/names'
@@ -68,6 +69,25 @@ const selection = computed(() => String(route.query.quick ?? ''))
 const quick = shallowRef<Schemas['BoardQuickFilter'][]>([])
 const selected = shallowRef<number[]>([])
 const quickFailed = ref(false)
+// The ticket in the dialog over this page.
+const ticket = computed(() => String(route.query.issue ?? ''))
+const openTicket = (key: string) => router.push({ query: { ...route.query, issue: key } })
+async function ticketClosed(changed: boolean) {
+  const key = ticket.value || lastTicket
+  if (ticket.value) {
+    const query = { ...route.query, issue: undefined, activity: undefined }
+    // Go back to the entry before it, or a second Back would open it again.
+    if (history.state?.back === router.resolve({ query }).fullPath) router.back()
+    else await router.replace({ query })
+  }
+  const card = `[data-card] a[href="/browse/${CSS.escape(key)}"]`
+  if (changed) {
+    after = { notice: '', id: 0, card }
+    retry.value++
+  } else void catchFocus(() => document.querySelector<HTMLElement>(card) ?? document.querySelector<HTMLElement>('main h1'))
+}
+let lastTicket = ''
+watch(ticket, (key) => { if (key) lastTicket = key }, { immediate: true })
 let restoreFocus = ''
 function toggle(id: number) {
   restoreFocus = '#quick-toggle-' + id
@@ -161,7 +181,7 @@ async function load(key: string, signal: AbortSignal, quiet = false) {
   const board = asked.value ? all.find((b) => String(b.id) === asked.value) : last ?? all[0]
   const id = board === all[0] ? '' : board ? String(board.id) : asked.value
   if (key !== match.key || id !== asked.value) {
-    await router.replace({ query: { project: match.key, ...(id && { board: id }), ...(selection.value && { quick: selection.value }) } })
+    await router.replace({ query: { project: match.key, ...(id && { board: id }), ...(selection.value && { quick: selection.value }), ...(ticket.value && { issue: ticket.value }) } })
     return
   }
   localStorage.setItem(LAST, key)
@@ -344,7 +364,7 @@ function act(what: SprintAction, sprint?: Sprint) {
   acting.value = true
 }
 // Every list may be different now. Read them all, but leave the page as it is until then.
-let after: { notice: string; id: number; step?: number; completed?: boolean } | undefined
+let after: { notice: string; id: number; step?: number; completed?: boolean; card?: string } | undefined
 function acted(what: SprintAction, { id, name }: { id: number; name: string }) {
   after = { notice: t(sprintActions[what].done, { name }), id, completed: what === 'complete' }
   retry.value++
@@ -430,7 +450,7 @@ watch([wanted, retry, backlog, asked, selection], async ([key], _, cleanup) => {
     await nextTick()
     // At the first or last place, the button that was used is gone.
     const section = `[data-column="sprint-${done.id}"]`
-    void catchFocus(() => document.querySelector<HTMLElement>(`${section} [data-step="${done.step}"]`) ?? document.querySelector<HTMLElement>(`${section} h2`) ?? document.querySelector<HTMLElement>('main h1'))
+    void catchFocus(() => (done.card ? document.querySelector<HTMLElement>(done.card) : undefined) ?? document.querySelector<HTMLElement>(`${section} [data-step="${done.step}"]`) ?? document.querySelector<HTMLElement>(`${section} h2`) ?? document.querySelector<HTMLElement>('main h1'))
   } catch {
     if (!controller.signal.aborted) status.value = 'failed'
   } finally {
@@ -515,7 +535,7 @@ watch([wanted, status, title, boardId], ([key, state, title, id]) => {
       <BoardCards :key="version" :issues="issues" :columns="columns" :board-id="boardId" :backlog="backlog" :counts="large || selected.length ? counts : undefined" :filtered="!!selected.length" :outside="outside" :sprints="hasSprints" :notice="notice"
         :has-more="Object.fromEntries(columns.map((c) => [c.id, !!next[c.id]]))"
         :schedule="can('SCHEDULE_ISSUES')" :transition-all="can('TRANSITION_ISSUES')" :transition-ids="transitionIds"
-        :fits="!backlog && (filter || selected.length) ? fits : undefined" :estimate="estimate" :sums="sums" :may-estimate="backlog && !!estimate && can('EDIT_ISSUES')" @refresh="refreshMoves" @changed="changed">
+        :fits="!backlog && (filter || selected.length) ? fits : undefined" :estimate="estimate" :sums="sums" :may-estimate="backlog && !!estimate && can('EDIT_ISSUES')" @refresh="refreshMoves" @changed="changed" @open="openTicket">
         <template #header="{ column, count, estimate: sum }">
           <template v-for="s in sprints" :key="s.id">
             <SprintHeader v-if="s.id === column.place" :sprint="s" :count="count" :estimate="sum" :actions="mayManage ? [s.state === 'active' ? 'complete' : 'start', 'edit', 'delete'] : []" :steps="steps(s)" :report="s.state === 'active' ? reportOf(s.id) : undefined" @act="act($event, s)" @move="move(s, $event)" />
@@ -534,4 +554,5 @@ watch([wanted, status, title, boardId], ([key, state, title, id]) => {
     </template>
   </template>
   <SprintDialog v-model:open="acting" :action="action" :sprint="chosen" :sprints="sprints" :project="wanted" :board-id="boardId" :first="!hasSprints" :without-finished="withoutFinished" @done="acted" />
+  <TicketDialog :ticket="ticket" @close="ticketClosed" />
 </template>

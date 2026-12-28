@@ -18,7 +18,7 @@ import { estimateOf, useEstimates, type EstimateField, type Sums } from './estim
 import { holds, inColumn, isSubtask, useMoves, type Card, type Column, type Move, type Status } from './moves'
 
 const props = defineProps<{ issues: Card[]; columns: Column[]; boardId: number; backlog: boolean; filtered?: boolean; counts?: Record<string, number>; outside: Status[]; sprints: boolean; hasMore: Record<string, boolean>; schedule: boolean; transitionAll: boolean; transitionIds: Set<string>; notice?: string; estimate?: EstimateField; sums?: Sums; mayEstimate?: boolean; fits?: (card: Card) => Promise<boolean> }>()
-const emit = defineEmits<{ refresh: []; changed: [] }>()
+const emit = defineEmits<{ refresh: []; changed: []; open: [key: string] }>()
 const canMove = (card: Card) => props.backlog ? props.schedule : props.transitionAll || props.transitionIds.has(card.id!)
 /** On the board, a sub-task has the place of its parent. In the backlog there are only those that lost theirs. */
 const stays = (card: Card) => !props.backlog && isSubtask(card)
@@ -214,6 +214,12 @@ function saveEstimate(issue: { id: string; key: string }, value: number | null) 
   emit('changed')
 }
 
+/** A plain click opens the ticket over the board. Others, such as for a new tab, open its page. */
+function openTicket(event: MouseEvent, card: Card) {
+  event.preventDefault()
+  emit('open', card.key!)
+}
+
 const { press, dragging, drop, before, start, track, finish, cancel, click, touch, menu } = useDrag(cards, groups, lists, dropped)
 </script>
 
@@ -250,7 +256,7 @@ const { press, dragging, drop, before, start, track, finish, cancel, click, touc
             class="relative min-w-0 select-none rounded border border-hair hover:border-accent"
             :class="{ 'flex flex-wrap items-center': backlog, 'cursor-grab [-webkit-touch-callout:none]': canMove(card), 'opacity-50': dragging && press?.card.id === card.id }" @pointerdown="canMove(card) && start($event, card)">
             <span v-if="schedule && before === card" class="absolute inset-x-0 -top-2 border-t-4 border-accent"></span>
-            <RouterLink :to="`/browse/${card.key}`" draggable="false" class="group grid min-h-11 min-w-0 items-center gap-2 p-3 wrap-anywhere"
+            <RouterLink :to="`/browse/${card.key}`" draggable="false" @click.capture.exact="openTicket($event, card)" class="group grid min-h-11 min-w-0 items-center gap-2 p-3 wrap-anywhere"
               :class="{ 'grow basis-96 lg:grid-cols-[7rem_2fr_1fr_1fr]': backlog }">
               <span class="font-bold text-accent group-hover:underline"><bdi>{{ card.key }}</bdi></span>
               <span class="text-lg font-bold leading-tight"><bdi>{{ card.fields?.summary }}</bdi><SecurityTag :name="card.fields?.security?.name" /></span>
