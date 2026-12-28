@@ -1,5 +1,7 @@
 # Connect a program to Gidora
 
+[Write a program](example-program.md) explains a small one that works, step by step.
+
 In People, open **OAuth programs** as a server administrator. Add the name,
 a description, the full return addresses and the permissions the program
 may request. Use HTTPS. A native program can use HTTP on 127.0.0.1 or
@@ -100,7 +102,9 @@ Each person can allow five webhooks per program, with 100 across the program.
 GET the same path to list them. PUT `{"webhookIds":[42]}` to
 `/rest/api/3/webhook/refresh` before expiry to get another 30 days. DELETE
 with the same body at `/rest/api/3/webhook` to remove them. Access token
-renewal leaves subscriptions and signing keys in place. Withdrawing access
+renewal leaves subscriptions and signing keys in place. So does signing in again
+with permissions that the person has already given, which a confidential program
+gets without another question. Delete old subscriptions before using a new address. Withdrawing access
 ends them immediately. A request already sent may arrive.
 
 For each registration, compute HMAC-SHA256 with the access token itself

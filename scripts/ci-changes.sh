@@ -21,7 +21,7 @@ while IFS= read -r file; do
 	web/*.test.ts | web/scripts/* | web/types-canary/*) web=true ;;
 	web/package.json | web/package-lock.json | web/licenses.ts | web/vite.config.ts) web=true browser=true image=true ;;
 	web/*) web=true browser=true ;;
-	compat/*) clients=true ;;
+	compat/* | examples/*) clients=true ;;
 	scripts/large/* | .github/workflows/large.yml) go=true ;;
 	.github/workflows/security.yml | .github/dependabot.yml) ;;
 	*_test.go) go=true ;;

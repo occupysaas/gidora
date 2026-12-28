@@ -3,6 +3,7 @@
 ## Unreleased
 
 - [Forgot your password?](docs/designs/l9-forgotten-password.md) on the sign-in page sends a link to set a new one, if [email](docs/email.md) is set up.
+- [An example program](docs/example-program.md) shows step by step how to sign people in and receive webhooks.
 
 ## 1.0.0-rc.3
 
