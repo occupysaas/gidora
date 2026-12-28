@@ -240,6 +240,13 @@ jobs:
           ./gidora &
           curl -fsS --retry 30 --retry-delay 1 --retry-connrefused "$GIDORA_URL/healthz"
           ./compat/jira-cli.sh
+      # In its own database, so that the Gidora above doesn't send its webhooks.
+      - name: Run the example program against Gidora
+        env:
+          GIDORA_DATABASE_URL: postgres://postgres:ci-only@localhost:5432/example
+        run: |
+          psql "${GIDORA_DATABASE_URL%/*}/postgres" -c 'CREATE DATABASE example'
+          ./compat/example-program.sh
 
   provider:
     needs: changes
