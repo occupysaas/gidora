@@ -34,6 +34,12 @@ services:
       # More providers go into compose.override.yaml: see docs/single-sign-on.md.
       # The largest file on an issue, in MiB.
       GIDORA_ATTACHMENT_MB: ${GIDORA_ATTACHMENT_MB:-}
+      # A bucket for files, instead of the database: see README.md.
+      GIDORA_S3_URL: ${GIDORA_S3_URL:-}
+      GIDORA_S3_REGION: ${GIDORA_S3_REGION:-}
+      GIDORA_S3_ACCESS_KEY: ${GIDORA_S3_ACCESS_KEY:-}
+      GIDORA_S3_SECRET_KEY: ${GIDORA_S3_SECRET_KEY:-}
+      GIDORA_S3_KEEP_DAYS: ${GIDORA_S3_KEEP_DAYS:-}
       # Networks that webhooks may reach besides public addresses: see docs/webhooks.md.
       GIDORA_WEBHOOK_NETWORKS: ${GIDORA_WEBHOOK_NETWORKS:-}
       # Email. It also needs GIDORA_URL.

@@ -10,7 +10,7 @@ export async function open(page: Page, path: string, locale = 'en', theme = 'lig
     localStorage.setItem('gidora.theme', t!)
   }, [locale, theme])
   await page.goto(path)
-  await page.locator('h1').waitFor()
+  await page.locator('h1').first().waitFor()
   await page.evaluate(() => document.fonts.ready)
 }
 
@@ -71,13 +71,14 @@ export async function checkPage(page: Page) {
 const openers = {
   'new project': 'main button',
   'new member': 'main section:has([id^="member-"]) > button',
-  move: '[data-drag]',
+  move: '[data-move]',
   'new filter': 'main button[aria-expanded] + button',
   'new person': 'main button',
   'new token': 'main section > div > h2 + button:visible',
 }
 export async function checkDialog(page: Page, name: keyof typeof openers) {
-  await page.locator(openers[name]).first().click()
+  // The keyboard also reaches the button of a card, which a mouse doesn't need.
+  await page.locator(openers[name]).first().press('Enter')
   const dialog = page.locator('dialog[open]')
   await expect(dialog.locator('input, select').first()).toBeVisible()
   await expect(dialog.getByRole('status')).toHaveCount(0)

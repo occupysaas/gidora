@@ -140,6 +140,7 @@ order.
 | [U2 Search for a person or thing instead of entering its ID](u2-search-to-choose.md) | Large | nothing |  | [#291](https://github.com/occupysaas/gidora/issues/291) |
 | [U3 A large dialog with tabs](u3-large-dialog.md) | Medium | nothing |  | [#292](https://github.com/occupysaas/gidora/issues/292) |
 | [U4 Create and edit in dialogs everywhere](u4-edit-in-dialogs.md) | Large | U2, U3 |  | [#293](https://github.com/occupysaas/gidora/issues/293) |
+| [U5 Open a ticket in a dialog over the board](u5-ticket-dialog.md) | Medium | U3 |  | [#365](https://github.com/occupysaas/gidora/issues/365) |
 
 #### Database
 

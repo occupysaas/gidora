@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
 import { useDates } from '../app/dates'
-import { catchFocus, showMore } from '../app/focus'
+import { catchFocus, showMore, pageHeading } from '../app/focus'
 import AppButton from '../ui/AppButton.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
@@ -55,7 +55,7 @@ async function load() {
 
 async function retry() {
   await load()
-  await catchFocus(() => section.value?.querySelector('h2') ?? document.querySelector('h1'))
+  await catchFocus(() => section.value?.querySelector('h2') ?? pageHeading())
 }
 </script>
 

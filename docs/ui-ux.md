@@ -58,6 +58,8 @@ running app. `npm run check:ui` enforces the rules marked **(checked)**.
   page ask first. The footer gets `close` for a Cancel button that asks too.
 - Anything else with unsaved changes calls `useUnsaved`.
 - Focus starts at the first field and goes back to what opened the dialog.
+- A dialog whose content has a heading of its own, such as a ticket over the board, uses
+  `page`: the focus starts at that heading. Such a dialog has its place in the address.
 - Use `large` with `tabs` for many settings. Put a `TabPanel` for each tab in the
   dialog, inside one form. Give a tab `error` when a field in it has one, and call
   `focusError` after a refused save: it opens the right tab. `dirty` covers all tabs.

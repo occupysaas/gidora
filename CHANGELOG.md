@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0-rc.3
+
+The third release candidate of 1.0.0, to try out. See the [known gaps](docs/known-gaps.md)
+and the [security policy](SECURITY.md). [Upgrading](README.md#upgrade) from
+1.0.0-rc.2, 1.0.0-rc.1, 0.2.0-rc.1 or 0.1.0 keeps everything. Make a copy of the database
+first, because there is no way back.
+
+- A click on a card opens the ticket [in a dialog](docs/designs/u5-ticket-dialog.md) over the board or the backlog. Back closes it, and its number leads to its own page.
+- Cards on the board and in the backlog are simply dragged: with a mouse from anywhere on the card, and on a phone after holding it for a moment. The Move button is gone from sight. It appears when the keyboard reaches it.
+- [Restoring a copy](README.md#restore-a-copy) is described step by step, and was tried with files in the database and in a bucket.
+- `compose.yaml` passes on the settings for a [bucket](README.md#store-files-in-a-bucket).
+
 ## 1.0.0-rc.2
 
 The second release candidate of 1.0.0, to try out. See the [known gaps](docs/known-gaps.md)
