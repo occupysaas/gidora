@@ -119,7 +119,7 @@ api PUT /rest/api/3/issue/DEMO-1 '{"fields": {"summary": "Paint the fence"}}'
 shows 'Paint the fence (summary)'
 
 # What isn't signed with the right key is refused, and what comes twice counts once.
-python3 -I - <<'PYTHON'
+python3 -IB - <<'PYTHON'
 import hashlib, hmac, importlib.util, json, types
 
 spec = importlib.util.spec_from_file_location("example", "examples/what-changed/what_changed.py")
