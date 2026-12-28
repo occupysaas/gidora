@@ -212,8 +212,11 @@ in English.
   and all projects share one list. The web app shows groups of rules inside other groups, but only
   the API can change them.
 
-- Gidora has a small part of the Jira Cloud REST API.
-  [`api/operations.json`](../api/operations.json) lists the operations, and
+- Gidora covers about three quarters of the Jira Cloud REST API: on 28 December 2026, 520 of the 698
+  operations in Atlassian's public descriptions of the platform and software APIs, without deprecated ones.
+  Among the missing ones are plans, teams, drafts of workflow schemes, older field configurations, feature
+  flags, security information and operations for marketplace apps.
+  [`api/operations.json`](../api/operations.json) lists the operations that Gidora has, and
   [the decisions](compat/decisions.md) say where they differ.
   [More will follow](paths/README.md#rest-api).
 - One client has been tested, [jira-cli](compat/clients.md).

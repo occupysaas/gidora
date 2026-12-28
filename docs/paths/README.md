@@ -3,7 +3,7 @@
 This page splits the work into items that several people can build at once. Each
 item has a one-page brief here and an issue labeled `path`.
 
-**Status:** [1.0.0-rc.1](https://github.com/occupysaas/gidora/releases/tag/v1.0.0-rc.1) is out to try. What is left
+**Status:** [1.0.0-rc.3](https://github.com/occupysaas/gidora/releases/tag/v1.0.0-rc.3) is out to try. What is left
 before 1.0.0 is under [Release](#release), and what comes later under
 [After 1.0.0](#after-100). All other items on this page are done.
 
@@ -180,7 +180,7 @@ order.
 | [I12 Translate the messages for pictures and categories](i12-translate-new-messages.md) | Medium | nothing |  | [#337](https://github.com/occupysaas/gidora/issues/337) |
 | [E6 Bring the documents up to date for 1.0.0](e6-docs-for-1-0.md) | Small | nothing |  | [#338](https://github.com/occupysaas/gidora/issues/338) |
 | [E7 Reword the page of the repository](e7-repository-page.md) | Small | nothing | maintainer-only | [#339](https://github.com/occupysaas/gidora/issues/339) |
-| [E4 Release 1.0.0-rc.2, then 1.0.0](e4-release-1-0.md) | Medium | E5, E6, E7, I12, K6 | maintainer-only | [#340](https://github.com/occupysaas/gidora/issues/340) |
+| [E4 Release 1.0.0](e4-release-1-0.md) | Medium | E5, E6, E7, I12, K6 | maintainer-only | [#340](https://github.com/occupysaas/gidora/issues/340) |
 | [I13 Try Gidora with a screen reader](i13-screen-reader.md) | Medium | nothing |  | [#341](https://github.com/occupysaas/gidora/issues/341) |
 | [E8 Try the macOS and Windows programs, and a restore](e8-try-programs-and-backup.md) | Small | nothing |  | [#342](https://github.com/occupysaas/gidora/issues/342) |
 

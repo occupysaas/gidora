@@ -1,4 +1,4 @@
-# E4: Release 1.0.0-rc.2, then 1.0.0
+# E4: Release 1.0.0
 
 Issue: [#340](https://github.com/occupysaas/gidora/issues/340), part of [Before 1.0.0](README.md#before-100)
 
@@ -11,8 +11,7 @@ Issue: [#340](https://github.com/occupysaas/gidora/issues/340), part of [Before 
 
 If this seems to need more, raise it on the issue rather than widening the item.
 
-- 1.0.0-rc.1 doesn't have [A16](https://github.com/occupysaas/gidora/issues/224) and its two migrations. Add it to CHANGELOG.md and publish 1.0.0-rc.2.
-- Try rc.2 as new installation and as upgrade.
+- 1.0.0-rc.3 is [published](https://github.com/occupysaas/gidora/releases/tag/v1.0.0-rc.3). Try it as new installation and as upgrade.
 - Publish 1.0.0 once nothing in the way is left.
 
 ## Out of scope
@@ -26,7 +25,7 @@ If this seems to need more, raise it on the issue rather than widening the item.
 
 ## Decisions needed
 
-- How long rc.2 is tried before 1.0.0.
+- How long the last release candidate is tried before 1.0.0.
 
 ## How to start
 
