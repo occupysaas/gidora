@@ -224,10 +224,14 @@ func TestForgottenLimits(t *testing.T) {
 	}
 	stranger.want(429, "POST", forgottenPath, `{"email":"ada@example.com"}`)
 	stranger.want(429, "POST", forgottenPath, `{"email":"nobody@example.com"}`)
-	for i := range 10 {
+	for i := range 8 { // the two refusals count for the network
 		stranger.want(204, "POST", forgottenPath, `{"email":"person`+string(rune('a'+i))+`@example.com"}`)
 	}
 	stranger.want(429, "POST", forgottenPath, `{"email":"last@example.com"}`)
+	// From then on new addresses add nothing to the database.
+	counts := s.count("SELECT count(*) FROM sign_in_attempts")
+	stranger.want(429, "POST", forgottenPath, `{"email":"more@example.com"}`)
+	equal(t, "counts", s.count("SELECT count(*) FROM sign_in_attempts"), counts)
 	// Signing in has its own count.
 	stranger.want(200, "POST", sessionPath, details("ada@example.com", password))
 }

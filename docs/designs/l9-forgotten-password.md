@@ -26,8 +26,9 @@ keep cancelling the link that someone is about to use. Setting a password ends a
 nothing, so nobody can fill a mailbox. If the mail server refused the message, the next
 request counts again at once.
 
-**Requests are limited like wrong passwords**, in the same table and 15 minutes: 5 for one
-address from one network, 20 for all addresses from one network, then 429. If a proxy
+**Requests are limited like wrong passwords**, in the same table and 15 minutes: 20 for all
+addresses from one network, 5 for one address from one network, then 429. The network counts
+first, so that one that is full can't fill the table with new addresses. If a proxy
 hides the network, the 5 count for the address alone. Known and unknown addresses count alike.
 
 **What someone gets depends on their account:**
@@ -64,4 +65,7 @@ set up without it.
 
 - Whoever can read someone's mailbox can take over their account, as on most sites. Use a
   provider with a second factor where that matters, and turn passwords off.
-- Up to 100 emails wait at a time on each server. Beyond that requests are dropped, and the log says so.
+- Up to 100 emails wait at a time on each server. Beyond that requests are dropped
+  without counting for anyone, and the log says so.
+- If a proxy hides the network, only the count for each address is left, as for signing in.
+  Set `GIDORA_PROXIES`.

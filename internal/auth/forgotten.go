@@ -47,12 +47,22 @@ func (s *Service) forgottenPassword(w http.ResponseWriter, r *http.Request) erro
 	if a, err := netmail.ParseAddress(email); err != nil || a.Address != email {
 		return httpapi.Invalid(map[string]string{"email": "Enter a valid email address."})
 	}
-	network, folded := s.network(r), strings.ToLower(email)
-	counters := []counter{count(maxForgottenHere, "forgotten here", folded, network)}
+	// A place comes first: a request that is dropped mustn't use up anyone's tries.
+	select {
+	case s.waiting <- struct{}{}:
+	default:
+		slog.Warn("too many people asked for a link at the same time, so a request was dropped")
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+	// The network comes first too. Once it is full, new addresses add no more counts.
+	network := s.network(r)
+	counters := []counter{count(maxForgottenHere, "forgotten here", strings.ToLower(email), network)}
 	if network != "" {
-		counters = append(counters, count(maxForgottenNetwork, "forgotten network", network))
+		counters = append([]counter{count(maxForgottenNetwork, "forgotten network", network)}, counters...)
 	}
 	if err := s.take(w, r, counters, "", network); err != nil {
+		<-s.waiting
 		return err
 	}
 	language := ""
@@ -69,14 +79,8 @@ func (s *Service) forgottenPassword(w http.ResponseWriter, r *http.Request) erro
 	return nil
 }
 
-// later runs send after the answer, if not too many others wait.
+// later runs send after the answer. The caller has taken a place in waiting.
 func (s *Service) later(send func(context.Context)) {
-	select {
-	case s.waiting <- struct{}{}:
-	default:
-		slog.Warn("too many people asked for a link at the same time, so a request was dropped")
-		return
-	}
 	go func() {
 		defer func() { <-s.waiting }()
 		s.sending <- struct{}{}
@@ -100,6 +104,9 @@ func (s *Service) SendForgotten(ctx context.Context, email, language, site strin
 	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		m = nil
 		if err := passwordsAllowed(ctx, tx); err != nil {
+			return err
+		}
+		if err := forgetAttempts(ctx, tx); err != nil {
 			return err
 		}
 		var id, to, chosen string

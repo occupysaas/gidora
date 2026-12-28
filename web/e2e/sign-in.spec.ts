@@ -129,7 +129,7 @@ test('someone who forgot their password asks for a link', async ({ page }) => {
   await expect(page.getByLabel('Email address')).toHaveAccessibleDescription('Enter your email address.')
   await page.getByLabel('Email address').fill(' mei@example.com ')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('status')).toContainText('If mei@example.com belongs to an account, an email is on its way.')
+  await expect(page.getByRole('main').getByRole('status')).toContainText('If mei@example.com belongs to an account, an email is on its way.')
   expect(asked).toEqual([{ email: 'mei@example.com', language: 'en' }])
   await checkPage(page)
   await page.getByRole('link', { name: 'Back to signing in' }).click()
@@ -143,7 +143,7 @@ for (const [status, message] of [[429, 'Too many attempts. Wait 15 minutes, then
     await page.getByLabel('Email address').fill('mei@example.com')
     await page.getByRole('button', { name: 'Send link' }).click()
     await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible()
-    await expect(page.getByRole('status')).toHaveText('')
+    await expect(page.getByRole('main').getByRole('status')).toHaveText('')
   })
 }
 
@@ -157,9 +157,9 @@ test('a link that ended leads to a new one, but only if the server can send it',
     await page.getByRole('button', { name: 'Save' }).click()
   }
   await save()
-  await expect(page.getByRole('status')).toHaveText('This link is invalid or expired. Ask an administrator for a new one.')
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('This link is invalid or expired. Ask an administrator for a new one.')
   await withLinks(page)
   await save()
-  await expect(page.getByRole('status')).toHaveText('This link is invalid or expired.')
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('This link is invalid or expired.')
   await checkPage(page)
 })
