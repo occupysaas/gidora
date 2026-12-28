@@ -16,7 +16,8 @@ import { useTabs, type Tab } from './tabs'
 // keeps its height whatever the tab. `tabs` stay in view above the content,
 // which has a TabPanel for each. Another dialog can stand in the content,
 // after a form and not inside it.
-const props = defineProps<{ title: string; dirty?: boolean; side?: boolean; wide?: boolean; large?: boolean; tabs?: readonly Tab[] }>()
+// `page` is for content with a heading of its own, which gets the focus.
+const props = defineProps<{ title: string; dirty?: boolean; side?: boolean; wide?: boolean; large?: boolean; page?: boolean; tabs?: readonly Tab[] }>()
 const open = defineModel<boolean>('open', { required: true })
 /** The key of the open tab. It goes back to the first one when the dialog closes. */
 const tab = defineModel<string>('tab', { default: '' })
@@ -46,7 +47,7 @@ async function sync() {
   if (open.value && !dialog.value.open) {
     asking.value = false
     dialog.value.showModal()
-    const field = firstField()
+    const field = props.page ? body.value?.querySelector('h1') : firstField()
     described.value = !field
     field?.focus()
   } else if (!open.value && dialog.value.open) dialog.value.close()
@@ -71,6 +72,7 @@ async function keepEditing() {
   const back = before?.checkVisibility() ? before : firstField() ?? dialog.value?.querySelector('[role=tab][aria-selected=true]')
   if (back instanceof HTMLElement) back.focus()
 }
+defineExpose({ requestClose })
 // An upload can finish while the discard question is open.
 watch(dirty, dirty => {
   if (!dirty && asking.value && open.value) void keepEditing()
@@ -105,7 +107,7 @@ const sizes = () => props.large
     @close.self="onClose"
   >
     <header class="flex items-center gap-4 p-4">
-      <h2 :id="id" class="min-w-0 grow text-lg">{{ title }}</h2>
+      <h2 :id="id" class="min-w-0 grow text-lg"><slot name="title">{{ title }}</slot></h2>
       <IconButton icon="close" :label="t('action.close')" @click="requestClose" />
     </header>
     <TabList v-if="tabs?.length" :label="title" class="px-4" />

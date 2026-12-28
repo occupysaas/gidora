@@ -32,10 +32,10 @@ test('mouse drag changes the order and a click still opens the card', async ({ p
   await page.reload()
   await expect(page.locator('main li').first()).toContainText(second)
   await link(page, second).click()
-  await expect(page).toHaveURL(`/browse/${second}`)
-  await page.getByRole('button', { name: /Edit: Status/ }).click()
-  await page.getByLabel('Status').selectOption({ label: 'Done' })
-  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page).toHaveURL(new RegExp(`issue=${second}$`))
+  await page.getByRole('dialog').getByRole('button', { name: /Edit: Status/ }).click()
+  await page.getByRole('dialog').getByLabel('Status').selectOption({ label: 'Done' })
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: /Edit: Status/ })).toContainText('Done')
 })
 
@@ -83,7 +83,7 @@ test('a finger scrolls the page, opens a card with a tap and moves it after hold
   await expect(result(page)).toContainText(`Moved ${second} to To Do, position 1`)
   await expect(page).toHaveURL(/\/board/)
   await link(page, second).tap()
-  await expect(page).toHaveURL(`/browse/${second}`)
+  await expect(page).toHaveURL(new RegExp(`issue=${second}$`))
 })
 
 test('keyboard moves keep focus and persist across columns and reloads', async ({ page, isMobile }) => {

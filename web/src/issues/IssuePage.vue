@@ -7,7 +7,8 @@ import ArchiveDialog from '../archive/ArchiveDialog.vue'
 import ArchiveNotice from '../archive/ArchiveNotice.vue'
 import { archiveIssue } from '../archive/archive'
 import { usePermissions } from '../projects/permissions'
-import { catchFocus } from '../app/focus'
+import { catchFocus, pageHeading } from '../app/focus'
+import { useUnsavedInside } from '../app/unsaved'
 import { useDates } from '../app/dates'
 import { pageTitle } from '../app/title'
 import RichText from '../richtext/RichText'
@@ -54,13 +55,22 @@ import { useChoices, type Option } from './choices'
 import { useNames } from './names'
 import { useIssue, type Fields } from './useIssue'
 
+// The page of a ticket, and what the dialog over a board shows of it. There the
+// dialog names the ticket, and the address belongs to the board.
+const props = defineProps<{ ticket?: string }>()
+/** `changed` is for the board behind the dialog. */
+const emit = defineEmits<{ changed: [] }>()
+const dirty = defineModel<boolean>('dirty', { default: false })
 const { t } = useI18n()
 const { formatDate, formatTime } = useDates()
 const name = useNames()
 const { option, person, nobody, people, reporters } = useChoices()
 const route = useRoute()
 const router = useRouter()
-const { status, id, fields, screen, inBacklog, hasPlace, archive, load, refresh, save: saveFields, saveStatus } = useIssue(() => String(route.params.key))
+const wanted = computed(() => props.ticket ?? String(route.params.key))
+const unsaved = useUnsavedInside()
+watch(unsaved, (now) => (dirty.value = now))
+const { status, id, fields, screen, inBacklog, hasPlace, archive, load, refresh, save: saveFields, saveStatus } = useIssue(() => wanted.value)
 const { can, failed, missing, loadPermissions } = usePermissions('issueKey', () => status.value === 'ready' ? id.value : undefined)
 provide(picturesKey, { issue: () => id.value, files: () => fields.value.attachment ?? [], canAdd: () => can('CREATE_ATTACHMENTS'), changed: refresh })
 watch(missing, (gone) => {
@@ -96,16 +106,22 @@ function reveal() {
 // An old link can have a key from before the project's key changed.
 watch([status, id], () => {
   editingAll.value = false
-  if (status.value === 'ready' && id.value !== route.params.key) void router.replace({ path: `/browse/${id.value}`, query: route.query, hash: route.hash })
+  if (!props.ticket && status.value === 'ready' && id.value !== route.params.key) void router.replace({ path: `/browse/${id.value}`, query: route.query, hash: route.hash })
 })
 watch([status, id, () => fields.value.summary, () => route.path], () => {
-  pageTitle.value = status.value === 'ready' ? `${id.value} ${fields.value.summary}` : ''
+  if (!props.ticket) pageTitle.value = status.value === 'ready' ? `${id.value} ${fields.value.summary}` : ''
+})
+let first = ''
+watch([status, fields, inBacklog, archive], () => {
+  const now = status.value === 'ready' ? JSON.stringify([fields.value, inBacklog.value, archive.value]) : status.value
+  if (!first && status.value === 'ready') first = now
+  else if (first && now !== first) emit('changed')
 })
 // The heading had focus while the page was loading. Its replacement takes it.
 watch(status, async () => {
   const hadFocus = document.activeElement?.tagName === 'H1'
   await nextTick()
-  if (hadFocus) document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true })
+  if (hadFocus) pageHeading()?.focus({ preventScroll: true })
 })
 
 // What is being typed or chosen, by field. An editor fills its own when it opens.
@@ -226,7 +242,7 @@ function startArchiving(put: boolean) {
 async function archived() {
   await refreshAfterMove()
   activity.value?.[0]?.reload()
-  void catchFocus(() => document.querySelector<HTMLElement>('[data-archived]') ?? document.querySelector<HTMLElement>('main h1'))
+  void catchFocus(() => document.querySelector<HTMLElement>('[data-archived]') ?? pageHeading())
 }
 
 function startAssignee() {
@@ -244,7 +260,7 @@ const saveAssignee = () => store({ assignee: draft.value.assignee ? { accountId:
 
 <template>
   <template v-if="status !== 'ready'">
-    <PageHeader :title="status === 'missing' ? t('issue.notFound') : String(route.params.key)" />
+    <PageHeader :title="status === 'missing' ? t('issue.notFound') : wanted" />
     <LoadingSpinner v-if="status === 'loading'" />
     <p v-else-if="status === 'missing'" class="max-w-prose">{{ t('issue.notFoundText') }}</p>
     <EmptyState v-else :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
@@ -253,8 +269,8 @@ const saveAssignee = () => store({ assignee: draft.value.assignee ? { accountId:
   <article v-else :key="id" class="issue-layout">
     <div class="issue-main min-w-0">
       <div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p class="min-w-0 grow font-bold text-muted"><bdi>{{ id }}</bdi></p>
-        <RouterLink v-if="listed" class="inline-flex min-h-11 items-center font-bold text-accent underline"
+        <p v-if="!ticket" class="min-w-0 grow font-bold text-muted"><bdi>{{ id }}</bdi></p>
+        <RouterLink v-if="listed && !ticket" class="inline-flex min-h-11 items-center font-bold text-accent underline"
           :to="{ path: listed.path, query: { project: fields.project?.key } }">
           {{ t(listed.text) }}
         </RouterLink>

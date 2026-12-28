@@ -10,7 +10,7 @@ export async function open(page: Page, path: string, locale = 'en', theme = 'lig
     localStorage.setItem('gidora.theme', t!)
   }, [locale, theme])
   await page.goto(path)
-  await page.locator('h1').waitFor()
+  await page.locator('h1').first().waitFor()
   await page.evaluate(() => document.fonts.ready)
 }
 
