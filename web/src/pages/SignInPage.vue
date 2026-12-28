@@ -26,6 +26,7 @@ const passwordError = computed(() => (tried.value && !password.value ? t('signIn
 const providers = ref<{ id: string; name: string }[]>([])
 // Unknown until the server has said how people may sign in.
 const passwords = ref<boolean>()
+const forgotten = ref(false)
 const destination = computed(() => afterSignIn(route.query.to))
 const messages = new Map([
   ['oidc-unavailable', 'oidc.unavailable'],
@@ -52,6 +53,7 @@ onMounted(async () => {
     const { data } = await api.GET('/rest/gidora/1/oidc')
     providers.value = data?.providers ?? []
     passwords.value = data?.passwords ?? true
+    forgotten.value = data?.forgotten ?? false
   } catch {
     passwords.value = true // it works without the providers
   }
@@ -87,6 +89,7 @@ async function submit() {
         <p v-if="problem" class="mb-4 font-bold text-accent">{{ t(problem === 'failed' ? 'error.connection' : `signIn.${problem}`) }}</p>
       </div>
       <AppButton type="submit" variant="primary" class="w-full">{{ t('signIn.submit') }}</AppButton>
+      <RouterLink v-if="forgotten" to="/forgotten-password" class="mt-1 inline-flex min-h-11 items-center font-bold text-accent underline">{{ t('signIn.forgotten') }}</RouterLink>
     </form>
     <AppButton v-for="p in providers" :key="p.id" class="mt-3 w-full text-center wrap-anywhere" :href="`/rest/gidora/1/oidc/start?provider=${p.id}&return=${encodeURIComponent(destination)}`" @click="rememberOidcReturn(destination)">
       <i18n-t keypath="oidc.signIn" tag="span" class="min-w-0"><template #name><bdi>{{ p.name }}</bdi></template></i18n-t>

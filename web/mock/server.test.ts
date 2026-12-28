@@ -298,6 +298,7 @@ const examples: Record<OperationId, [path: string, body?: unknown]> = {
   passwordLink: ['/rest/gidora/1/people/user-mei/link'],
   changePassword: ['/rest/gidora/1/password', { current: 'any', password: crypto.randomUUID() }],
   resetPassword: ['/rest/gidora/1/password', { password: crypto.randomUUID() }],
+  forgottenPassword: ['/rest/gidora/1/password/forgotten', { email: 'mei@example.com', language: 'de' }],
   getOidcLink: ['/rest/gidora/1/oidc/link'],
   linkOidc: ['/rest/gidora/1/oidc/link', { provider: 'main', current: 'any' }],
   unlinkOidc: ['/rest/gidora/1/oidc/link', { current: 'any' }],

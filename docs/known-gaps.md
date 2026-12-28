@@ -82,7 +82,9 @@ English, German, French, Brazilian Portuguese and Hebrew are always complete. Th
   estimate is shared even when the work entry is private. Sprint reports leave
   worklogs out. There are no worklog properties, alternative providers or bulk moves and deletes.
 - [Votes](designs/a12-issue-likes.md) are always enabled and frozen while an issue is resolved.
-- An administrator has to send the links for new accounts and forgotten passwords.
+- An administrator has to send the links for new accounts. People can ask for a link when they
+  [forgot their password](designs/l9-forgotten-password.md), but only with a mail server. Nobody
+  is told by email that their password was changed.
 - The [workflow editor](designs/s3-workflow-editor.md) saves shared status edits
   separately after the graph. When two people change the same thing, the second one
   [has to reload](designs/s6-workflow-names.md) and enter their changes again, or can keep

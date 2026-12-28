@@ -27,7 +27,7 @@ export function createMockServer(providers: string | { id: string; name: string;
     if (!operation) return matching.length > 0 ? failure(405, 'This method is not allowed here.') : failure(404, 'There is nothing at this address.')
     if (!state.signedIn && url.pathname.startsWith('/rest/api/3/filter')) return failure(401, 'Sign in first.')
 
-    if (!state.signedIn && !['getAnnouncement', 'getServerInfo', 'getOidc', 'startOidc', 'finishOidc', 'finishOidcAt', 'finishSignOut', 'getSession', 'signIn', 'signOut', 'resetPassword', 'stopEmails', 'getAllSystemAvatars', 'getAvatarImageByType', 'getAvatarImageByID', 'getAvatarImageByOwner', 'getAllProjectTypes', 'getProjectTypeByKey'].includes(operation.id)) return failure(401, 'Sign in first.')
+    if (!state.signedIn && !['getAnnouncement', 'getServerInfo', 'getOidc', 'startOidc', 'finishOidc', 'finishOidcAt', 'finishSignOut', 'getSession', 'signIn', 'signOut', 'resetPassword', 'forgottenPassword', 'stopEmails', 'getAllSystemAvatars', 'getAvatarImageByType', 'getAvatarImageByID', 'getAvatarImageByOwner', 'getAllProjectTypes', 'getProjectTypeByKey'].includes(operation.id)) return failure(401, 'Sign in first.')
 
     if (/^\/rest\/(devinfo|builds|deployments)\//.test(url.pathname) && request.headers.get('Authorization') !== 'Bearer mock-development') return failure(403, 'program')
     if (url.pathname.startsWith('/rest/gidora/1/oauth/') && request.headers.has('Authorization')) return failure(403, 'session')

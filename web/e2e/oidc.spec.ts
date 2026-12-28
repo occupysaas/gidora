@@ -24,6 +24,8 @@ test('keyboard sign-in returns to the account and removal checks the password', 
   await expect(link).toHaveAttribute('href', root + '/start?provider=main&return=%2Faccount')
   await page.getByRole('button', { name: 'Sign in' }).focus()
   await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Forgot your password?' })).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(link).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByText('Mei Tanaka', { exact: true }).first()).toBeVisible()

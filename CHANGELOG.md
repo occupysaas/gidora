@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- [Forgot your password?](docs/designs/l9-forgotten-password.md) on the sign-in page sends a link to set a new one, if [email](docs/email.md) is set up.
+
 ## 1.0.0-rc.3
 
 The third release candidate of 1.0.0, to try out. See the [known gaps](docs/known-gaps.md)

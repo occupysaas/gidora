@@ -698,4 +698,7 @@ var oauthScopes = map[string]string{
 	"PUT /rest/api/3/project/{}/avatar":                              "manage:jira-project",
 	"PUT /rest/api/3/projectCategory/{}":                             "closed",
 	"PUT /rest/gidora/1/avatar":                                      "closed",
+
+	// L9.
+	"POST /rest/gidora/1/password/forgotten": "closed",
 }

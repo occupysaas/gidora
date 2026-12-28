@@ -6660,6 +6660,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rest/gidora/1/password/forgotten": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["forgottenPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rest/gidora/1/people": {
         parameters: {
             query?: never;
@@ -9240,6 +9256,11 @@ export interface components {
             readonly size?: number;
             /** Format: int32 */
             readonly "start-index"?: number;
+        };
+        ForgottenPassword: {
+            email: string;
+            /** @description For the email, if the person hasn't chosen a language, such as pt-BR. */
+            language?: string;
         };
         FoundGroup: {
             avatarUrl?: string;
@@ -43083,6 +43104,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         passwords: boolean;
+                        /** @description Whether the server can send a link to someone who forgot their password. */
+                        forgotten: boolean;
                         providers: components["schemas"]["SignInProvider"][];
                     };
                 };
@@ -43437,6 +43460,56 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    forgottenPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgottenPassword"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

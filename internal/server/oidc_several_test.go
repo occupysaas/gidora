@@ -74,7 +74,7 @@ func TestSeveralProviders(t *testing.T) {
 	main, partners := twoProviders(t, s)
 	info := s.anonymous().want(200, "GET", oidcPath, "")
 	equal(t, "order", fmt.Sprint(info.at("providers")), "[map[id:main name:single sign-on] map[id:partners name:partners]]")
-	equal(t, "nothing else", len(info.body.(map[string]any)), 2)
+	equal(t, "nothing else", len(info.body.(map[string]any)), 3)
 
 	// One that is down stops neither the page nor the other.
 	partners.down.Store(true)
