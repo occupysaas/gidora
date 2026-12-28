@@ -9,7 +9,9 @@ Gidora is not affiliated with, endorsed by, or derived from Atlassian.
 ## Status
 
 Gidora has projects, issues, boards, sprints, workflows, custom fields, permissions,
-automation, reports, notifications and search, and can import from Jira Cloud. The
+automation, reports, notifications and search, and can import from Jira Cloud. It is usable
+today, at about 75% feature parity with Jira, and covers about three quarters of the
+operations of the Jira Cloud REST API. The
 [releases](https://github.com/occupysaas/gidora/releases) have the newest version, and the
 [changelog](CHANGELOG.md) says what is new. The [known gaps](docs/known-gaps.md) say
 what is missing, and the [roadmap](docs/paths/README.md) what you can build.

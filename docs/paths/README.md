@@ -3,7 +3,7 @@
 This page splits the work into items that several people can build at once. Each
 item has a one-page brief here and an issue labeled `path`.
 
-**Status:** [1.0.0-rc.1](https://github.com/occupysaas/gidora/releases/tag/v1.0.0-rc.1) is out to try. What is left
+**Status:** [1.0.0-rc.2](https://github.com/occupysaas/gidora/releases/tag/v1.0.0-rc.2) is out to try. What is left
 before 1.0.0 is under [Release](#release), and what comes later under
 [After 1.0.0](#after-100). All other items on this page are done.
 
