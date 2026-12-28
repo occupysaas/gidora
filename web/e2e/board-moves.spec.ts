@@ -32,11 +32,58 @@ test('mouse drag changes the order and a click still opens the card', async ({ p
   await page.reload()
   await expect(page.locator('main li').first()).toContainText(second)
   await link(page, second).click()
-  await expect(page).toHaveURL(`/browse/${second}`)
-  await page.getByRole('button', { name: /Edit: Status/ }).click()
-  await page.getByLabel('Status').selectOption({ label: 'Done' })
-  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page).toHaveURL(new RegExp(`issue=${second}$`))
+  await page.getByRole('dialog').getByRole('button', { name: /Edit: Status/ }).click()
+  await page.getByRole('dialog').getByLabel('Status').selectOption({ label: 'Done' })
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: /Edit: Status/ })).toContainText('Done')
+})
+
+test('nothing but the card is shown for a mouse, and the keyboard finds the Move button', async ({ page }) => {
+  const [first, second] = await board(page)
+  const shown = () => move(page, first).evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect()
+    return document.elementFromPoint(x + width / 2, y + height / 2) === el
+  })
+  expect(await shown()).toBe(false)
+  await link(page, first).focus()
+  await page.keyboard.press('Tab')
+  await expect(move(page, first)).toBeFocused()
+  await expect.poll(shown).toBe(true)
+  await checkPage(page)
+  await page.keyboard.press('Tab')
+  await expect(link(page, second)).toBeFocused()
+  await expect.poll(shown).toBe(false)
+})
+
+test('a finger scrolls the page, opens a card with a tap and moves it after holding', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'needs a touch screen')
+  const [first, second] = await board(page)
+  const session = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] })
+  const middle = async (key: string) => {
+    const box = (await link(page, key).boundingBox())!
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  const from = await middle(second)
+  const to = { x: from.x, y: (await link(page, first).boundingBox())!.y + 4 }
+  // Moving at once isn't a drag.
+  await touch('touchStart', from)
+  await touch('touchMove', to)
+  await touch('touchEnd')
+  await expect(page.locator('main li').first()).toContainText(first)
+  await expect(result(page)).toHaveText('')
+
+  await touch('touchStart', await middle(second))
+  await expect(page.locator('main li').last()).toHaveClass(/opacity-50/)
+  await touch('touchMove', { x: from.x, y: from.y - 20 })
+  await touch('touchMove', { x: from.x, y: (await link(page, first).boundingBox())!.y + 4 })
+  await touch('touchEnd')
+  await expect(result(page)).toContainText(`Moved ${second} to To Do, position 1`)
+  await expect(page).toHaveURL(/\/board/)
+  await link(page, second).tap()
+  await expect(page).toHaveURL(new RegExp(`issue=${second}$`))
 })
 
 test('keyboard moves keep focus and persist across columns and reloads', async ({ page, isMobile }) => {
@@ -112,7 +159,7 @@ for (const [locale, theme] of [['en', 'dark'], ['de', 'light'], ['he', 'light']]
     if (isMobile) await page.setViewportSize({ width: 320, height: 640 })
     const issue = await newIssue(page.request)
     await open(page, `/board?project=${issue.split('-')[0]}`, locale, theme)
-    await page.getByRole('button', { name: new RegExp(issue) }).click()
+    await page.getByRole('button', { name: new RegExp(issue) }).press('Enter')
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('combobox').first()).toBeFocused()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)

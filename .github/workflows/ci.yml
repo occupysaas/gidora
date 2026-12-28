@@ -295,7 +295,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: ['0.1.0', '0.2.0-rc.1', '1.0.0-rc.1']
+        from: ['0.1.0', '0.2.0-rc.1', '1.0.0-rc.1', '1.0.0-rc.2']
     permissions:
       contents: read
     steps:

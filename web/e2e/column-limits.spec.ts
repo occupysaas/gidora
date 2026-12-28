@@ -25,7 +25,7 @@ test('save limits, move outside them and back', async ({ page, isMobile }) => {
   const heading = page.locator('section[data-column="1"] h2').first()
   await expect(heading).toContainText('Above maximum')
   async function move(card: string, status: string) {
-    await page.getByRole('button', { name: `Move ${card}`, exact: true }).click()
+    await page.getByRole('button', { name: `Move ${card}`, exact: true }).press('Enter')
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Status').selectOption({ label: status })
     await dialog.getByRole('button', { name: 'Move', exact: true }).click()

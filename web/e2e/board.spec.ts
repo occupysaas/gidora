@@ -27,7 +27,7 @@ test('opens a project board, switches projects and remembers the choice', async 
   await page.goto('/board')
   await expect(page).toHaveURL(`/board?project=${next}`)
   await page.getByText(other).click()
-  await expect(page).toHaveURL(`/browse/${other}`)
+  await expect(page).toHaveURL(`/board?project=${next}&issue=${other}`)
 })
 
 test('a former key opens the renamed project, including an empty board', async ({ page }) => {

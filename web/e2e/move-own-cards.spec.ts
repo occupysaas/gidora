@@ -43,9 +43,10 @@ test('drag only the assigned card with mouse or touch, then return by keyboard w
       const box = (await target.boundingBox())!
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     }
-    await move.scrollIntoViewIfNeeded()
+    await own.scrollIntoViewIfNeeded()
     const end = await point(page.getByRole('button', { name: 'Done (0)' }))
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [await point(move)] })
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [await point(own)] })
+    await expect(page.locator('main li').filter({ has: own })).toHaveClass(/opacity-50/) // held for a moment
     await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [end] })
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   } else {
@@ -68,7 +69,7 @@ test('drag only the assigned card with mouse or touch, then return by keyboard w
 
 test('losing the assignment restores the card and removes Move', async ({ page, request }) => {
   const { mine, move, own } = await board(page, request)
-  await move.click()
+  await move.press('Enter')
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Status').selectOption({ label: 'Done' })
   expect((await request.put('/rest/api/3/issue/' + mine + '/assignee', { data: { accountId: null } })).status()).toBe(204)
@@ -85,7 +86,7 @@ for (const [locale, theme] of [['en', 'dark'], ['de', 'light'], ['he', 'light']]
     const { move } = await board(page, request, locale, theme)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
     await checkPage(page)
-    await move.click()
+    await move.press('Enter')
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('combobox')).toBeFocused()
     expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)

@@ -55,7 +55,9 @@ async function submit() {
 }
 // Escape gives up a short value, but never a long text by accident.
 function onEscape(event: KeyboardEvent) {
-  if (!root.value?.querySelector('[contenteditable=true], textarea') && !event.defaultPrevented) void stop()
+  if (root.value?.querySelector('[contenteditable=true], textarea') || event.defaultPrevented) return
+  event.preventDefault() // or it would also close the dialog around it
+  void stop()
 }
 </script>
 

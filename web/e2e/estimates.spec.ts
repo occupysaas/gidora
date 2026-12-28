@@ -123,7 +123,7 @@ test('old sums disappear when they can’t be read again', async ({ page }) => {
   const heading = page.locator('section[data-column="1"] h2')
   await expect(heading).toContainText('Estimate 3')
   await page.route('**/board-columns', (route) => route.abort())
-  await button(page, `Move ${key}-1`).click()
+  await button(page, `Move ${key}-1`).press('Enter')
   await dialog(page).getByLabel('Status').selectOption({ label: 'In Progress' })
   await dialog(page).getByRole('button', { name: 'Move', exact: true }).click()
   await said(page, `Moved ${key}-1 to In Progress`)
