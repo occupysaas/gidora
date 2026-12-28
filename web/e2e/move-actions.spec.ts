@@ -120,7 +120,7 @@ test('the board shows what the actions changed', async ({ page }) => {
   await open(page, `/board?project=${issue.split('-')[0]}`)
   const card = page.locator('main li').filter({ has: page.getByRole('link', { name: new RegExp(issue) }) })
   await expect(card).not.toContainText('Highest')
-  await page.getByRole('button', { name: new RegExp(issue) }).click()
+  await page.getByRole('button', { name: new RegExp(issue) }).press('Enter')
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('combobox').first().selectOption({ label: 'Done' })
   await dialog.getByRole('button', { name: 'Move', exact: true }).click()

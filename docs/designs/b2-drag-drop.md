@@ -31,3 +31,16 @@ Dragging and the Move dialog use the same destinations among visible cards.
 
 - Custom workflows and rank fields.
 - Live updates from other people. Reload to see their moves.
+
+## Later: no Move button on cards
+
+Every card had a large Move button. It took room and suggested that cards can't be dragged.
+On a phone it was the only place to drag from. Now:
+
+- **Mouse:** drag from anywhere on the card. A click opens it.
+- **Touch:** hold a card for 0.3 seconds, then drag. Moving earlier scrolls the page, and a
+  tap opens the card.
+- **Keyboard and screen readers:** the button is still there after each card, with the same
+  dialog. It is only visible while it has the focus.
+- **Without dragging:** the issue's page changes the status. Only the keyboard can change the
+  order without dragging.

@@ -50,7 +50,7 @@ test('starting work returns the issue to the board and removes the backlog desti
   const column = page.getByRole('button', { name: 'In Progress (1)' })
   await expect(page.locator('main li')).toHaveCount(1)
   if (await column.isVisible()) await column.click()
-  await move(page, issue).click()
+  await move(page, issue).press('Enter')
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel('Status')).toHaveValue('2')
   await expect(dialog.getByRole('option', { name: 'Backlog' })).toHaveCount(0)

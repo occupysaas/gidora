@@ -214,11 +214,11 @@ function saveEstimate(issue: { id: string; key: string }, value: number | null) 
   emit('changed')
 }
 
-const { press, dragging, drop, before, start, track, finish, cancel, click } = useDrag(cards, groups, lists, dropped)
+const { press, dragging, drop, before, start, track, finish, cancel, click, touch, menu } = useDrag(cards, groups, lists, dropped)
 </script>
 
 <template>
-  <div ref="board" tabindex="-1" @pointermove="track" @pointerup="finish" @pointercancel="cancel" @lostpointercapture="cancel" @click.capture="click">
+  <div ref="board" tabindex="-1" @pointermove="track" @pointerup="finish" @pointercancel="cancel" @lostpointercapture="cancel" @click.capture="click" @touchmove="touch" @contextmenu="menu">
     <p role="status" class="sr-only">{{ message }}</p>
     <p role="alert" class="sticky top-0 z-10 bg-bg font-bold text-accent wrap-anywhere">{{ error }}</p>
     <p v-if="hiddenCount" class="mb-4 border-s-4 border-rule ps-3 font-bold wrap-anywhere">
@@ -248,7 +248,7 @@ const { press, dragging, drop, before, start, track, finish, cancel, click } = u
         <ol v-if="column.cards.length" class="grid gap-3">
           <li v-for="card in column.cards" :key="card.id" :data-card="card.id"
             class="relative min-w-0 select-none rounded border border-hair hover:border-accent"
-            :class="{ 'flex flex-wrap items-center': backlog, 'opacity-50': dragging && press?.card.id === card.id }" @pointerdown="canMove(card) && start($event, card)">
+            :class="{ 'flex flex-wrap items-center': backlog, 'cursor-grab [-webkit-touch-callout:none]': canMove(card), 'opacity-50': dragging && press?.card.id === card.id }" @pointerdown="canMove(card) && start($event, card)">
             <span v-if="schedule && before === card" class="absolute inset-x-0 -top-2 border-t-4 border-accent"></span>
             <RouterLink :to="`/browse/${card.key}`" draggable="false" class="group grid min-h-11 min-w-0 items-center gap-2 p-3 wrap-anywhere"
               :class="{ 'grow basis-96 lg:grid-cols-[7rem_2fr_1fr_1fr]': backlog }">
@@ -263,11 +263,14 @@ const { press, dragging, drop, before, start, track, finish, cancel, click } = u
               </span>
               <span class="text-muted"><span class="sr-only">{{ t('issue.assignee') }} </span><bdi>{{ card.fields?.assignee?.displayName ?? t('issue.nobody') }}</bdi></span>
             </RouterLink>
-            <div v-if="canMove(card) || mayEstimate" class="flex min-w-0 flex-wrap gap-2 px-3 pb-3" :class="{ 'pt-3': backlog }">
-              <AppButton v-if="canMove(card)" data-drag class="touch-none cursor-grab" :aria-label="t('board.moveCard', { key: card.key })" @click="choose(card)">
-                {{ t('board.move') }}
-              </AppButton>
-              <span v-if="choosing === card.id" role="status">{{ t('state.loading') }}</span>
+            <!-- Cards are dragged. This is for keyboards and screen readers, and shows when it has the focus. -->
+            <div v-if="canMove(card)" class="sr-only focus-within:not-sr-only">
+              <div class="px-3 pb-3" :class="{ 'pt-3': backlog }">
+                <AppButton data-move :aria-label="t('board.moveCard', { key: card.key })" @click="choose(card)">{{ t('board.move') }}</AppButton>
+                <span v-if="choosing === card.id" role="status">{{ t('state.loading') }}</span>
+              </div>
+            </div>
+            <div v-if="(backlog && !sprints && canMove(card)) || mayEstimate" class="flex min-w-0 flex-wrap gap-2 px-3 pb-3" :class="{ 'pt-3': backlog }">
               <AppButton v-if="backlog && !sprints && canMove(card)" :aria-label="t('backlog.moveCard', { key: card.key })" @click="transfer(card)">
                 {{ t('backlog.toBoard') }}
               </AppButton>
