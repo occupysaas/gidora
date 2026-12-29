@@ -1,6 +1,6 @@
 import { defineComponent, h, inject, type PropType, type VNodeChild } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { inlineText, isInline, isSafeLink, nodes, type Doc, type Node } from './doc'
+import { allText, inlineText, isInline, isSafeLink, nodes, textDirection, type Doc, type Node } from './doc'
 import { usePeople } from './people'
 import { picturesKey } from './pictures'
 import PictureView from './PictureView.vue'
@@ -47,6 +47,14 @@ export default defineComponent({
         case 'mediaSingle':
         case 'mediaGroup':
           return h('div', content())
+        case 'table':
+          if (!node.content?.some((row) => row.content?.length)) break
+          return h('div', { class: 'rich-table', dir: textDirection(allText(node)), tabindex: 0 }, h('table', h('tbody', content())))
+        case 'tableRow':
+          return h('tr', content())
+        case 'tableHeader':
+        case 'tableCell':
+          return h(node.type === 'tableHeader' ? 'th' : 'td', { colspan: node.attrs?.colspan, rowspan: node.attrs?.rowspan }, content())
         case 'media':
           return h(PictureView, { media: node, pictures })
       }
