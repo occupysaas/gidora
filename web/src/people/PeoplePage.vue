@@ -15,6 +15,7 @@ import ManagedBy from './ManagedBy.vue'
 import SendEmail from './SendEmail.vue'
 import SelectInput from '../ui/SelectInput.vue'
 import TextInput from '../ui/TextInput.vue'
+import PersonPicture from './PersonPicture.vue'
 import { personByEmail } from './invitation'
 
 const { t } = useI18n()
@@ -202,7 +203,7 @@ async function submit() {
     </FormField>
     <ul v-if="found?.length" ref="list">
       <li v-for="p in found" :key="p.user.accountId" class="border-t border-hair py-4 wrap-anywhere">
-        <p class="font-bold"><bdi tabindex="-1" :id="`person-${p.user.accountId}`">{{ p.user.displayName }}</bdi> · {{ t(p.administrator ? 'people.admin' : 'people.user') }} · {{ t(p.user.active ? 'people.active' : 'people.inactive') }}</p>
+        <p class="font-bold"><PersonPicture :person="p.user" /><bdi tabindex="-1" :id="`person-${p.user.accountId}`">{{ p.user.displayName }}</bdi> · {{ t(p.administrator ? 'people.admin' : 'people.user') }} · {{ t(p.user.active ? 'people.active' : 'people.inactive') }}</p>
         <p><bdi :id="`email-${p.user.accountId}`">{{ p.user.emailAddress }}</bdi></p>
         <template v-if="p.managedBy">
           <i18n-t v-if="p.deactivatedByProvider" keypath="people.endedBy" tag="p"><template #name><bdi>{{ p.managedBy.name }}</bdi></template></i18n-t>

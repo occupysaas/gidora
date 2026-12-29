@@ -99,6 +99,7 @@ const examples: Record<OperationId, [path: string, body?: unknown]> = {
   getAvatarImageByID: [universal + '/view/type/project/avatar/2'],
   getAvatarImageByOwner: [universal + '/view/type/user/owner/user-ada?size=large'],
   setOwnAvatar: ['/rest/gidora/1/avatar', { id: '3' }],
+  getPeoplesAvatars: ['/rest/gidora/1/avatars?accountId=user-ada'],
   getCommentsByIds: ['/rest/api/3/comment/list', { ids: [1] }],
   getBulkChangelogs: ['/rest/api/3/changelog/bulkfetch', { issueIdsOrKeys: ['DEMO-1'] }],
   getChangeLogsByIds: [issue + '/changelog/list', { changelogIds: [1] }],

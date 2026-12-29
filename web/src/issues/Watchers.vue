@@ -2,6 +2,7 @@
 import { onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
+import PersonPicture from '../people/PersonPicture.vue'
 import { useSessionStore } from '../stores/session'
 import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
@@ -79,7 +80,7 @@ async function change() {
       <LoadingSpinner v-else-if="!people" />
       <EmptyState v-else-if="!people.length" :title="t('watch.empty')" />
       <ul v-else class="grid gap-2 wrap-anywhere">
-        <li v-for="person in people" :key="person.accountId"><bdi>{{ person.displayName }}</bdi></li>
+        <li v-for="person in people" :key="person.accountId"><PersonPicture :person="person" /><bdi>{{ person.displayName }}</bdi></li>
       </ul>
     </AppDialog>
   </div>

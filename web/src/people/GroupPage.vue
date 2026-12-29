@@ -12,6 +12,7 @@ import PersonPicker from '../permissions/PersonPicker.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import PageHeader from '../ui/PageHeader.vue'
 import ManagedBy from './ManagedBy.vue'
+import PersonPicture from './PersonPicture.vue'
 import { groupsProvider } from './provider'
 
 const { t } = useI18n()
@@ -116,7 +117,7 @@ const add = () => change(person.value, name.value ?? '', true)
     <EmptyState v-if="!members.length" quiet :title="t('groups.empty')" />
     <ul v-else ref="list">
       <li v-for="m in members" :key="m.accountId" class="flex flex-wrap items-center gap-2 border-t border-hair py-2 wrap-anywhere">
-        <p class="min-w-0 grow"><bdi :id="`member-${m.accountId}`">{{ m.displayName }}</bdi> · <bdi>{{ m.emailAddress }}</bdi><template v-if="!m.active"> · {{ t('people.inactive') }}</template></p>
+        <p class="min-w-0 grow"><PersonPicture :person="m" /><bdi :id="`member-${m.accountId}`">{{ m.displayName }}</bdi> · <bdi>{{ m.emailAddress }}</bdi><template v-if="!m.active"> · {{ t('people.inactive') }}</template></p>
         <AppButton v-if="!group.builtIn && !group.managed" :aria-describedby="`member-${m.accountId}`" @click="change(m.accountId ?? '', m.displayName ?? '', false)">{{ t('groups.removePerson') }}</AppButton>
       </li>
     </ul>

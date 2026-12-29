@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
 import { catchFocus, focusError } from '../app/focus'
 import { useRoleName } from '../issues/names'
+import PersonPicture from '../people/PersonPicture.vue'
 import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
 import FormField from '../ui/FormField.vue'
@@ -83,7 +84,7 @@ async function save() {
     <AppButton v-if="manage" @click="start()">{{ t('members.add') }}</AppButton>
     <ul class="mt-3">
       <li v-for="m in members" :key="m.accountId" class="flex flex-wrap items-center gap-2 border-t border-hair py-2">
-        <p class="min-w-0 grow wrap-anywhere"><bdi :id="`member-${m.accountId}`">{{ m.displayName }}</bdi><template v-if="m.role"> · <bdi>{{ name(roleFor(m.role) ?? { name: m.role }) }}</bdi></template> <span v-if="!m.active">{{ t('people.inactive') }}</span>
+        <p class="min-w-0 grow wrap-anywhere"><PersonPicture :person="m" /><bdi :id="`member-${m.accountId}`">{{ m.displayName }}</bdi><template v-if="m.role"> · <bdi>{{ name(roleFor(m.role) ?? { name: m.role }) }}</bdi></template> <span v-if="!m.active">{{ t('people.inactive') }}</span>
           <span v-for="g in m.groups" :key="g.groupId" class="block text-muted">{{ t('members.through', { role: `\u2068${name(roleFor(g.role) ?? { name: g.role })}\u2069`, group: `\u2068${g.name}\u2069` }) }}</span></p>
         <template v-if="manage && m.role && m.accountId !== lead">
           <AppButton :aria-describedby="`member-${m.accountId}`" @click="start(m)">{{ t('members.change') }}</AppButton>

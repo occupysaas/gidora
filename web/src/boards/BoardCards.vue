@@ -7,6 +7,7 @@ import TransitionDialog from '../issues/TransitionDialog.vue'
 import { useNames } from '../issues/names'
 import TypeName from '../issues/TypeName.vue'
 import PriorityName from '../issues/PriorityName.vue'
+import PersonPicture from '../people/PersonPicture.vue'
 import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
 import EmptyState from '../ui/EmptyState.vue'
@@ -267,7 +268,7 @@ const { press, dragging, drop, before, start, track, finish, cancel, click, touc
                 <span v-if="card.fields?.parent" class="min-w-0 rounded border border-rule px-2"><span class="sr-only">{{ t('parent.title') }} </span><bdi>{{ isSubtask(card) ? card.fields.parent.key : card.fields.parent.fields?.summary }}</bdi></span>
                 <span v-if="points(card) != null" class="min-w-0 rounded bg-tag px-2">{{ show(points(card)!) }}</span>
               </span>
-              <span class="text-muted"><span class="sr-only">{{ t('issue.assignee') }} </span><bdi>{{ card.fields?.assignee?.displayName ?? t('issue.nobody') }}</bdi></span>
+              <span class="text-muted"><span class="sr-only">{{ t('issue.assignee') }} </span><PersonPicture :person="card.fields?.assignee" /><bdi>{{ card.fields?.assignee?.displayName ?? t('issue.nobody') }}</bdi></span>
             </RouterLink>
             <!-- Cards are dragged. This is for keyboards and screen readers, and shows when it has the focus. -->
             <div v-if="canMove(card)" class="sr-only focus-within:not-sr-only">

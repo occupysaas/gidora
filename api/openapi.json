@@ -34012,6 +34012,48 @@
         "x-gidora-item": "A16"
       }
     },
+    "/rest/gidora/1/avatars": {
+      "get": {
+        "operationId": "getPeoplesAvatars",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonAvatar"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "A27"
+      }
+    },
     "/rest/gidora/1/board/{boardId}": {
       "put": {
         "operationId": "updateBoard",
@@ -54892,6 +54934,22 @@
           },
           "deactivatedByProvider": {
             "type": "boolean"
+          }
+        }
+      },
+      "PersonAvatar": {
+        "type": "object",
+        "required": [
+          "accountId",
+          "avatarId"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "avatarId": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

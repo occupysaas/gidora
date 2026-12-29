@@ -11294,6 +11294,12 @@ type Person struct {
 	User                  User            `json:"user"`
 }
 
+// PersonAvatar defines model for PersonAvatar.
+type PersonAvatar struct {
+	AccountId string `json:"accountId"`
+	AvatarId  int32  `json:"avatarId"`
+}
+
 // PreviewConditionGroupConfiguration defines model for PreviewConditionGroupConfiguration.
 type PreviewConditionGroupConfiguration struct {
 	ConditionGroups *[]*PreviewConditionGroupConfiguration       `json:"conditionGroups,omitempty"`
@@ -16584,6 +16590,11 @@ type SetAutoWatchJSONBody = bool
 type SetOwnAvatarJSONBody struct {
 	// Id The number of one of the fixed drawings, 1 to 13.
 	Id string `json:"id"`
+}
+
+// GetPeoplesAvatarsParams defines parameters for GetPeoplesAvatars.
+type GetPeoplesAvatarsParams struct {
+	AccountId []string `form:"accountId" json:"accountId"`
 }
 
 // SetEmailNotificationsJSONBody defines body for SetEmailNotifications for application/json ContentType.
