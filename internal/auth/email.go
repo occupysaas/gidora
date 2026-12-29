@@ -176,7 +176,7 @@ func (s *Service) emailInvitation(w http.ResponseWriter, r *http.Request, u User
 		} else if err != errNoPasswords {
 			return err
 		}
-		err := tx.QueryRow(ctx, "SELECT email::text, coalesce(language, $2) FROM users WHERE account_id = $1 AND active",
+		err := tx.QueryRow(ctx, "SELECT email::text, coalesce(language, $2) FROM users WHERE account_id = $1 AND active AND NOT program",
 			r.PathValue("accountId"), mine).Scan(&m.To, &m.Language)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return missingPerson

@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/base64"
 	"mime"
@@ -203,8 +204,11 @@ func (s *Service) exchange(w http.ResponseWriter, r *http.Request) error {
 	problem := "invalid_client"
 	response := map[string]any{}
 	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
-		var hash []byte
-		err := tx.QueryRow(ctx, "SELECT secret_hash FROM oauth_apps WHERE id=$1 AND active FOR SHARE", id).Scan(&hash)
+		var hash, previous []byte
+		var own *string
+		var allowed []string
+		err := tx.QueryRow(ctx, `SELECT secret_hash,CASE WHEN previous_until>now() THEN previous_hash END,own_account,scopes
+ FROM oauth_apps WHERE id=$1 AND active FOR SHARE`, id).Scan(&hash, &previous, &own, &allowed)
 		if err == pgx.ErrNoRows {
 			return nil
 		}
@@ -215,7 +219,7 @@ func (s *Service) exchange(w http.ResponseWriter, r *http.Request) error {
 			if basic || f.Has("client_secret") {
 				return nil
 			}
-		} else if subtle.ConstantTimeCompare(hash, hashSecret(secret)) != 1 {
+		} else if sent := hashSecret(secret); subtle.ConstantTimeCompare(hash, sent)|subtle.ConstantTimeCompare(previous, sent) != 1 {
 			return nil
 		}
 		if r.URL.Path == "/oauth/revoke" {
@@ -224,12 +228,23 @@ func (s *Service) exchange(w http.ResponseWriter, r *http.Request) error {
 				return nil
 			}
 			problem = ""
+			// The program's own access isn't anybody's to withdraw, so only the token ends.
+			if _, err = tx.Exec(ctx, `DELETE FROM oauth_tokens t USING oauth_grants g WHERE t.digest=$2 AND g.id=t.grant_id AND g.client=$1 AND g.account_id=$3`, id, hashSecret(f.Get("token")), own); err != nil {
+				return err
+			}
 			_, err = tx.Exec(ctx, `DELETE FROM oauth_grants WHERE client=$1 AND id=(SELECT grant_id FROM oauth_tokens WHERE digest=$2 AND kind IN ('access','refresh'))`, id, hashSecret(f.Get("token")))
 			return err
 		}
 		kind, raw := "code", f.Get("code")
 		switch f.Get("grant_type") {
 		case "authorization_code":
+		case "client_credentials":
+			if own == nil {
+				problem = "unauthorized_client"
+				return nil
+			}
+			response, problem, err = ownAccess(ctx, tx, id, *own, allowed, f)
+			return err
 		case "refresh_token":
 			kind, raw = "refresh", f.Get("refresh_token")
 		default:
@@ -324,4 +339,37 @@ func (s *Service) exchange(w http.ResponseWriter, r *http.Request) error {
 	}
 	httpapi.JSON(w, 200, response)
 	return nil
+}
+
+// mostOwnTokens is how many access tokens a program has for its own account at one
+// time. Jobs that each ask for one shouldn't get in each other's way.
+const mostOwnTokens = 1000
+
+// ownAccess gives a program access to its own account, as RFC 6749 describes in 4.4.
+// There is no refresh token: the program can ask again at any time.
+func ownAccess(ctx context.Context, tx pgx.Tx, id, account string, allowed []string, f url.Values) (map[string]any, string, error) {
+	allowed = slices.DeleteFunc(slices.Clone(allowed), func(scope string) bool { return scope == "offline_access" })
+	asked := allowed
+	if f.Has("scope") {
+		asked = strings.Split(f.Get("scope"), " ")
+	}
+	if len(asked) == 0 || len(asked) > len(scopes) || duplicates(asked) || !subset(asked, allowed) {
+		return nil, "invalid_scope", nil
+	}
+	var grant int64
+	err := tx.QueryRow(ctx, `INSERT INTO oauth_grants(account_id,client,scopes,last_used) VALUES($1,$2,$3,now())
+ ON CONFLICT(account_id,client) DO UPDATE SET scopes=excluded.scopes,touched=greatest(oauth_grants.touched,now()),last_used=now() RETURNING id`, account, id, allowed).Scan(&grant)
+	if err != nil {
+		return nil, "", err
+	}
+	access := "oat_" + newSecret()
+	done, err := tx.Exec(ctx, `INSERT INTO oauth_tokens(digest,grant_id,kind,scopes,expires) SELECT $1,$2,'access',$3,now()+interval '1 hour'
+ WHERE (SELECT count(*) FROM oauth_tokens WHERE grant_id=$2 AND expires>now())<$4`, hashSecret(access), grant, asked, mostOwnTokens)
+	if err != nil {
+		return nil, "", err
+	}
+	if done.RowsAffected() == 0 {
+		return nil, "temporarily_unavailable", nil
+	}
+	return map[string]any{"access_token": access, "token_type": "Bearer", "expires_in": 3600, "scope": strings.Join(asked, " ")}, "", nil
 }

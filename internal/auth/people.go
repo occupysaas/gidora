@@ -158,7 +158,7 @@ func (s *Service) createPerson(w http.ResponseWriter, r *http.Request, u User) e
 
 func issueLink(ctx context.Context, tx pgx.Tx, id, token string) error {
 	done, err := tx.Exec(ctx, `UPDATE users SET reset_hash = $2, reset_until = clock_timestamp() + interval '168 hours'
-		WHERE account_id = $1 AND active`, id, hashSecret(token))
+		WHERE account_id = $1 AND active AND NOT program`, id, hashSecret(token))
 	if err == nil && done.RowsAffected() == 0 {
 		return missingPerson
 	}
@@ -193,6 +193,13 @@ func (s *Service) changeAccount(w http.ResponseWriter, r *http.Request, u User) 
 	}
 	ctx, id := r.Context(), r.PathValue("accountId")
 	err = s.administer(ctx, u, func(tx pgx.Tx) error {
+		var program bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM users WHERE account_id = $1 AND program)", id).Scan(&program); err != nil {
+			return err
+		}
+		if program {
+			return httpapi.Fail(400, "This is the account of a program. Change the program instead.")
+		}
 		if body.Active != nil {
 			if err := decideByHand(ctx, tx, id, *body.Active); err != nil {
 				return err

@@ -4360,6 +4360,10 @@
         },
         "active": {
           "type": "boolean"
+        },
+        "ownAccount": {
+          "type": "boolean",
+          "description": "Gives the program an account of its own, for the grant type client_credentials. Only for confidential programs. It can't be taken away again. Omit it to change nothing."
         }
       }
     },
@@ -4408,6 +4412,15 @@
         },
         "secret": {
           "type": "string"
+        },
+        "accountId": {
+          "type": "string",
+          "description": "The program's own account, if it has one."
+        },
+        "oldSecretUntil": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Until when the previous secret works too."
         }
       }
     },
@@ -9234,6 +9247,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "keepOld",
+            "in": "query",
+            "description": "Whether the previous secret works for another 24 hours. Otherwise it ends at once.",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ]

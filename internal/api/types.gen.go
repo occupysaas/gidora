@@ -11456,25 +11456,33 @@ type PriorityWithSequence struct {
 
 // Program defines model for Program.
 type Program struct {
-	Active       bool     `json:"active"`
-	Confidential bool     `json:"confidential"`
-	Description  string   `json:"description"`
-	Id           string   `json:"id"`
-	Name         string   `json:"name"`
-	Redirects    []string `json:"redirects"`
-	Scopes       []string `json:"scopes"`
-	Secret       *string  `json:"secret,omitempty"`
-	WebhookCount *int32   `json:"webhookCount,omitempty"`
+	// AccountId The program's own account, if it has one.
+	AccountId    *string `json:"accountId,omitempty"`
+	Active       bool    `json:"active"`
+	Confidential bool    `json:"confidential"`
+	Description  string  `json:"description"`
+	Id           string  `json:"id"`
+	Name         string  `json:"name"`
+
+	// OldSecretUntil Until when the previous secret works too.
+	OldSecretUntil *time.Time `json:"oldSecretUntil,omitempty"`
+	Redirects      []string   `json:"redirects"`
+	Scopes         []string   `json:"scopes"`
+	Secret         *string    `json:"secret,omitempty"`
+	WebhookCount   *int32     `json:"webhookCount,omitempty"`
 }
 
 // ProgramDetails defines model for ProgramDetails.
 type ProgramDetails struct {
-	Active       bool     `json:"active"`
-	Confidential bool     `json:"confidential"`
-	Description  string   `json:"description"`
-	Name         string   `json:"name"`
-	Redirects    []string `json:"redirects"`
-	Scopes       []string `json:"scopes"`
+	Active       bool   `json:"active"`
+	Confidential bool   `json:"confidential"`
+	Description  string `json:"description"`
+	Name         string `json:"name"`
+
+	// OwnAccount Gives the program an account of its own, for the grant type client_credentials. Only for confidential programs. It can't be taken away again. Omit it to change nothing.
+	OwnAccount *bool    `json:"ownAccount,omitempty"`
+	Redirects  []string `json:"redirects"`
+	Scopes     []string `json:"scopes"`
 }
 
 // ProgramGrant defines model for ProgramGrant.
@@ -16703,6 +16711,12 @@ type ReadNotificationsJSONBody struct {
 // SetNotificationReadJSONBody defines body for SetNotificationRead for application/json ContentType.
 type SetNotificationReadJSONBody struct {
 	Read bool `json:"read"`
+}
+
+// RenewProgramSecretParams defines parameters for RenewProgramSecret.
+type RenewProgramSecretParams struct {
+	// KeepOld Whether the previous secret works for another 24 hours. Otherwise it ends at once.
+	KeepOld *bool `form:"keepOld,omitempty" json:"keepOld,omitempty"`
 }
 
 // FinishOidcParams defines parameters for FinishOidc.
