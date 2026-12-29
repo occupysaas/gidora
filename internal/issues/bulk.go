@@ -20,6 +20,7 @@ func (s *Service) BulkRoutes(mux *http.ServeMux) {
 	for _, action := range []string{"delete", "watch", "unwatch", "fields", "transition"} {
 		mux.HandleFunc("POST "+path+action, s.Auth.Require(s.submitBulk))
 	}
+	mux.HandleFunc("POST "+path+"move", s.Auth.Require(s.submitMove))
 	mux.HandleFunc("POST /rest/gidora/1/bulk/archive", s.Auth.Require(s.submitBulk))
 	mux.HandleFunc("GET "+path+"fields", s.Auth.Require(s.bulkOptions))
 	mux.HandleFunc("GET "+path+"transition", s.Auth.Require(s.bulkOptions))
@@ -64,7 +65,7 @@ func issueNames(names []string) ([]int64, []string, []int) {
 
 var namedIssues = `SELECT coalesce(i.id,0)
 		FROM unnest($2::bigint[],$3::text[],$4::integer[]) WITH ORDINALITY a(id,key,number,pos)
-		LEFT JOIN issues i ON (i.id=a.id OR (a.key<>'' AND i.project_id=project_with_key(a.key) AND i.number=a.number))
+		LEFT JOIN issues i ON i.id=CASE WHEN a.key<>'' THEN issue_with_key(a.key,a.number) ELSE a.id END
 		AND ` + access.VisibleIssue("i", "$1")
 
 // Resolve the whole list in one snapshot. Zero stands for either missing
@@ -117,6 +118,12 @@ func (s *Service) submitBulk(w http.ResponseWriter, r *http.Request, u auth.User
 		}
 		names, notify = valuesOf(body.SelectedIssueIdsOrKeys), body.SendBulkNotification
 	}
+	return s.queueBulk(w, r, u, action, edits, notify, names, moves)
+}
+
+// queueBulk answers with a new job. moves has a word for each name about what to do
+// with it, or is nil. Two names of one issue must agree.
+func (s *Service) queueBulk(w http.ResponseWriter, r *http.Request, u auth.User, action string, edits any, notify *bool, names, moves []string) error {
 	if !validNames(names, 1000) {
 		return badBulk
 	}
@@ -159,14 +166,17 @@ func (s *Service) Archive(ctx context.Context, u auth.User, ids []int64) (task s
 	return s.enqueue(ctx, u, "archive", input{}, false, ids, make([]string, len(ids)))
 }
 
-func (s *Service) enqueue(ctx context.Context, u auth.User, action string, edits input, notify bool, targets []int64, transitions []string) (task string, err error) {
+func (s *Service) enqueue(ctx context.Context, u auth.User, action string, edits any, notify bool, targets []int64, transitions []string) (task string, err error) {
 	err = s.DB.QueryRow(ctx, `WITH job AS (
 		INSERT INTO bulk_jobs(owner,action,edits,notify) VALUES ($1,$2,$3,$4)
 		ON CONFLICT DO NOTHING RETURNING id
 		), items AS (
-		INSERT INTO bulk_items(job,position,issue_id,transition)
-		SELECT job.id,a.pos,a.issue,a.move FROM job,
-		unnest($5::bigint[],$6::text[]) WITH ORDINALITY a(issue,move,pos))
+		-- A move takes epics before the issues in them, and those before sub-tasks.
+		INSERT INTO bulk_items(job,position,issue_id,transition,parent_id)
+		SELECT job.id,row_number() OVER (ORDER BY CASE WHEN $2='move' THEN t.level END DESC NULLS LAST,a.pos),a.issue,a.move,
+			CASE WHEN $2='move' THEN i.parent_id END
+		FROM job CROSS JOIN unnest($5::bigint[],$6::text[]) WITH ORDINALITY a(issue,move,pos)
+		LEFT JOIN issues i ON i.id=a.issue AND `+access.VisibleIssue("i", "$1")+` LEFT JOIN issue_types t ON t.id=i.type_id)
 		SELECT id::text FROM job`, u.AccountID, action, edits, notify, targets, transitions).Scan(&task)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil

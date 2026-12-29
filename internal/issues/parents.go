@@ -164,6 +164,11 @@ func (i issue) freeChildren(ctx context.Context, tx pgx.Tx, u auth.User) error {
 		return &httpapi.Error{Status: http.StatusBadRequest, Fields: map[string]string{
 			"issuetype": fmt.Sprintf("Issues below this one: %d. First give them another parent or type.", len(seen))}}
 	}
+	return i.releaseChildren(ctx, tx, u)
+}
+
+// releaseChildren takes the parent from all issues below, also hidden ones.
+func (i issue) releaseChildren(ctx context.Context, tx pgx.Tx, u auth.User) error {
 	if err := access.Upkeep(ctx, tx); err != nil { // some can be archived
 		return err
 	}

@@ -330,18 +330,25 @@ func (i *issue) changeWorkflow(ctx context.Context, tx pgx.Tx, u auth.User, choi
 		if choice != "" {
 			return httpapi.Invalid(map[string]string{"status": "Choose a status of the new workflow."})
 		}
-		initial, err := moves(ctx, tx, u, issue{projectID: i.projectID, kind: i.kind}, true)
-		if err != nil {
+		if next, err = i.initialStatus(ctx, tx, u); err != nil {
 			return err
 		}
-		if len(initial) == 0 {
-			return httpapi.Fail(409, "Missing initial transition.")
-		}
-		next = initial[0].target
 	}
 	i.status = next
 	if next.Category != metadata.ToDo && !i.follows() {
 		i.inBacklog = false
 	}
 	return nil
+}
+
+// initialStatus is the one that a new issue of this type starts with.
+func (i issue) initialStatus(ctx context.Context, tx pgx.Tx, u auth.User) (metadata.Status, error) {
+	initial, err := moves(ctx, tx, u, issue{projectID: i.projectID, kind: i.kind}, true)
+	if err != nil {
+		return metadata.Status{}, err
+	}
+	if len(initial) == 0 {
+		return metadata.Status{}, httpapi.Fail(409, "Missing initial transition.")
+	}
+	return initial[0].target, nil
 }

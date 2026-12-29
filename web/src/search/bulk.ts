@@ -1,8 +1,28 @@
 import { api, type Schemas } from '../api/client'
-import type { Custom, Draft } from '../issues/customFields'
-import type { Option } from '../issues/choices'
+import { partFields, partLabels, type Custom, type Draft } from '../issues/customFields'
+import type { Lists, Option } from '../issues/choices'
 
 export type Mode = Schemas['JiraLabelsField']['bulkEditMultiSelectFieldOption']
+
+/** The fields that a change can set, as the form for custom fields shows them. */
+export function settable(l: Lists, t: (key: string) => string): Custom[] {
+  const definitions: Record<string, [string, string, Option[]?]> = {
+    labels: ['issue.labels', 'labels'], ...Object.fromEntries(partFields.map((f): [string, [string, string, Option[]]] => [f, [partLabels[f], 'multiselect', l.parts[f]]])),
+    priority: ['issue.priority', 'select', l.priority], issuetype: ['issue.type', 'select', l.issuetype],
+    summary: ['issue.summary', 'textfield'], description: ['issue.description', 'textarea'],
+    duedate: ['issue.dueDate', 'datepicker'], assignee: ['issue.assignee', 'userpicker'], reporter: ['issue.reporter', 'userpicker'],
+  }
+  return [...Object.entries(definitions).filter(([k]) => ['summary', 'issuetype'].includes(k) || l.order.includes(k))
+    .map(([key, [label, kind, options]]) => ({ key, name: t(label), kind, options: options ?? [] })), ...l.custom]
+}
+
+/** A value of an edit as a move takes it: a document, or a list of strings. */
+export function moved(key: string, value: unknown): Schemas['MovedFieldValue'] {
+  if (value && typeof value === 'object' && 'type' in value && value.type === 'doc') return { type: 'adf', value, retain: true }
+  if (key === 'labels') return { value: String(value ?? '').split(/\s+/).filter(Boolean), retain: true }
+  const list = value == null ? [] : Array.isArray(value) ? value : [value]
+  return { value: list.map(v => typeof v === 'object' ? String(v.accountId ?? v.id) : String(v)), retain: true }
+}
 
 export function edits(field: Custom, draft: Draft, value: unknown, mode: Mode): Schemas['JiraIssueFields'] {
   const fieldId = field.key

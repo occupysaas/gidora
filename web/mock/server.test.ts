@@ -265,6 +265,7 @@ const examples: Record<OperationId, [path: string, body?: unknown]> = {
   submitBulkUnwatch: [bulk + 'unwatch', selected],
   submitBulkDelete: [bulk + 'delete', selected],
   submitBulkEdit: [bulk + 'fields', { ...selected, selectedActions: ['priority'], editedFieldsInput: { priority: { priorityId: '1' } } }],
+  submitBulkMove: [bulk + 'move', { targetToSourcesMapping: { 'LANG,1': { issueIdsOrKeys: ['DEMO-1'], inferStatusDefaults: true } } }],
   submitBulkTransition: [bulk + 'transition', { bulkTransitionInputs: [{ ...selected, transitionId: '2' }] }],
   getBulkEditableFields: [bulk + 'fields?issueIdsOrKeys=DEMO-1'],
   getAvailableTransitions: [bulk + 'transition?issueIdsOrKeys=DEMO-1'],
@@ -648,7 +649,7 @@ const examples: Record<OperationId, [path: string, body?: unknown]> = {
   getPermissionSchemeGrants: [scheme + '/permission'],
   createPermissionGrant: [scheme + '/permission', { permission: 'EDIT_ISSUES', holder: { type: 'reporter' } }],
   getPermissionSchemeGrant: [scheme + '/permission/1'],
-  deletePermissionSchemeEntity: [scheme + '/permission/26'],
+  deletePermissionSchemeEntity: [scheme + '/permission/27'],
   getAssignedPermissionScheme: ['/rest/api/3/project/DEMO/permissionscheme'],
   assignPermissionScheme: ['/rest/api/3/project/DEMO/permissionscheme', { id: 1 }],
   getProjectAccess: ['/rest/gidora/1/project/DEMO/access?accountId=user-mei'],
@@ -1058,7 +1059,7 @@ describe('the mock server', () => {
       { permission: 'BROWSE_PROJECTS', holder: { type: 'projectRole', value: '2' } },
       { permission: 'EDIT_ISSUES', holder: { type: 'assignee' } },
     ] })
-    expect(saved.body.permissions).toHaveLength(27)
+    expect(saved.body.permissions).toHaveLength(28)
     expect((await call('PUT', scheme, { name: 'Default', version: 1 })).status).toBe(409)
 
     await signIn('mei@example.com')
@@ -2303,6 +2304,28 @@ describe('the archive', () => {
     expect((await call('GET', '/rest/gidora/1/bulk')).body[0].failures).toEqual([{ key: 'DEMO-1', reason: 'archived' }])
   })
 
+  it('moves issues to another project and keeps their old keys', async () => {
+    await call('POST', '/rest/api/3/project', { key: 'SHOP', name: 'Shop' })
+    const parent = (await call('GET', '/rest/api/3/issue/DEMO-1')).body
+    const types = (await call('GET', '/rest/api/3/project/SHOP/statuses')).body as { id: string; subtask: boolean }[]
+    const sub = (await call('POST', '/rest/api/3/issue', { fields: { project: { key: 'DEMO' }, issuetype: { id: types.find(t => t.subtask)!.id }, parent: { key: 'DEMO-1' }, summary: 'Below' } })).body.key
+    const move = async (place: string, id: string) => {
+      expect((await call('POST', bulk + 'move', { targetToSourcesMapping: { [place]: { issueIdsOrKeys: [id], inferStatusDefaults: true } } })).status).toBe(201)
+      return (await call('GET', '/rest/gidora/1/bulk')).body[0].failures
+    }
+    const type = parent.fields.issuetype.id
+    expect(await move('SHOP,' + type, 'DEMO-1')).toEqual([])
+    const moved = (await call('GET', '/rest/api/3/issue/DEMO-1')).body
+    expect([moved.id, moved.key]).toEqual([parent.id, 'SHOP-1'])
+    expect((await call('GET', '/rest/api/3/issue/' + sub)).body.fields.parent.key).toBe('SHOP-1')
+    expect((await call('POST', '/rest/api/3/search/jql', { jql: 'key = DEMO-1', fields: ['summary'] })).body.issues).toHaveLength(1)
+    // A type that can't have sub-tasks doesn't fit, and nothing changes.
+    expect(await move('DEMO,' + types.find(t => t.subtask)!.id, 'SHOP-1')).toEqual([{ key: 'SHOP-1', reason: 'type' }])
+    // It gets its old number back.
+    expect(await move('DEMO,' + type, 'SHOP-1')).toEqual([])
+    expect((await call('GET', '/rest/api/3/issue/SHOP-1')).body.key).toBe('DEMO-1')
+  })
+
   it('keeps a project as it is, and out of the list', async () => {
     const keys = async (query = '') => (await call('GET', list + query)).body.values.map((p: { key: string }) => p.key)
     expect((await call('POST', ...examples.archiveProject)).status).toBe(204)
@@ -2317,5 +2340,14 @@ describe('the archive', () => {
     expect((await call('PUT', ...examples.unarchiveIssues)).status).toBe(400)
     expect((await call('POST', '/rest/api/3/project/DEMO/restore')).body).not.toHaveProperty('archived')
     expect(await keys()).toEqual(['DEMO', 'LANG'])
+  })
+})
+
+describe('moving issues', () => {
+  it('gives no number twice', async () => {
+    const make = async () => (await call('POST', '/rest/api/3/issue', { fields: { project: { key: 'DEMO' }, issuetype: { id: '1' }, summary: 'New' } })).body.key
+    const first = await make()
+    await call('DELETE', '/rest/api/3/issue/' + first)
+    expect(await make()).not.toBe(first)
   })
 })

@@ -69,7 +69,7 @@ export function submit(c: Request, action: string, ids: string[], apply: (one: R
       job.done++
     } catch (e) {
       if (!(e instanceof ApiError)) throw e
-      job.failures.push({ key: issue.key, reason: e.status === 409 ? e.message === 'withParent' ? 'withParent' : 'archived' : e.status === 403 ? 'permission' : action === 'transition' ? 'transition' : 'invalid' })
+      job.failures.push({ key: issue.key, reason: e.status === 409 ? e.message === 'withParent' ? 'withParent' : 'archived' : e.status === 403 ? 'permission' : action === 'transition' ? 'transition' : e.fields?.move ?? 'invalid' })
     }
   })
   job.failed = job.failures.length

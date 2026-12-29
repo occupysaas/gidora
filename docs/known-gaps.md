@@ -13,7 +13,10 @@ English, German, French, Brazilian Portuguese and Hebrew are always complete. Th
   time estimates. The first
   selected issue supplies the choices. A different screen or project can refuse
   the value. Status changes need a common transition and cannot fill in a form.
-  There is no undo or move between projects. The mock finishes jobs immediately.
+  There is no undo. The mock finishes jobs immediately.
+
+- [Moving issues](designs/a29-move-issues.md) to another project tells no webhooks. Values of
+  custom fields that the new project doesn't have are kept, but not shown there.
 
 - [Search to choose](designs/u2-search-to-choose.md) finds people by a former name in the
   administration log only if the whole name is typed. Groups, projects and filters show the

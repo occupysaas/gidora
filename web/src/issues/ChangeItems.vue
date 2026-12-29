@@ -26,6 +26,7 @@ onMounted(async () => {
 })
 
 const labels: Record<string, string> = {
+  Key: 'project.key',
   timeSpent: 'work.timeSpent',
   originalEstimate: 'work.originalEstimate',
   remainingEstimate: 'work.remainingEstimate',

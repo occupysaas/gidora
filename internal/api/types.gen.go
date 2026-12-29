@@ -2377,6 +2377,24 @@ func (e MoveFieldBeanPosition) Valid() bool {
 	}
 }
 
+// Defines values for MovedFieldValueType.
+const (
+	Adf MovedFieldValueType = "adf"
+	Raw MovedFieldValueType = "raw"
+)
+
+// Valid indicates whether the value is a known member of the MovedFieldValueType enum.
+func (e MovedFieldValueType) Valid() bool {
+	switch e {
+	case Adf:
+		return true
+	case Raw:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotificationSettingsAssignment.
 const (
 	NotificationSettingsAssignmentAll  NotificationSettingsAssignment = "all"
@@ -8857,6 +8875,12 @@ type IssueBulkEditPayload struct {
 	SendBulkNotification   *bool           `json:"sendBulkNotification"`
 }
 
+// IssueBulkMovePayload defines model for IssueBulkMovePayload.
+type IssueBulkMovePayload struct {
+	SendBulkNotification   *bool                             `json:"sendBulkNotification"`
+	TargetToSourcesMapping map[string]TargetToSourcesMapping `json:"targetToSourcesMapping"`
+}
+
 // IssueBulkOperationsFieldOption defines model for IssueBulkOperationsFieldOption.
 type IssueBulkOperationsFieldOption = map[string]any
 
@@ -10334,6 +10358,16 @@ type MoveFieldBeanPosition string
 type MoveNeed struct {
 	AnyOf []MoveChoice `json:"anyOf"`
 }
+
+// MovedFieldValue defines model for MovedFieldValue.
+type MovedFieldValue struct {
+	Retain *bool                `json:"retain"`
+	Type   *MovedFieldValueType `json:"type,omitempty"`
+	Value  any                  `json:"value"`
+}
+
+// MovedFieldValueType defines model for MovedFieldValue.Type.
+type MovedFieldValueType string
 
 // MultiIssueEntityProperties defines model for MultiIssueEntityProperties.
 type MultiIssueEntityProperties struct {
@@ -14486,6 +14520,35 @@ type WorklogKeyResult struct {
 	WorklogId *int64 `json:"worklogId,omitempty"`
 }
 
+// TargetClassification defines model for targetClassification.
+type TargetClassification struct {
+	Classifications *map[string][]string `json:"classifications,omitempty"`
+	IssueType       *string              `json:"issueType,omitempty"`
+	ProjectKeyOrId  *string              `json:"projectKeyOrId,omitempty"`
+}
+
+// TargetMandatoryFields defines model for targetMandatoryFields.
+type TargetMandatoryFields struct {
+	Fields *map[string]MovedFieldValue `json:"fields,omitempty"`
+}
+
+// TargetStatus defines model for targetStatus.
+type TargetStatus struct {
+	Statuses *map[string][]string `json:"statuses,omitempty"`
+}
+
+// TargetToSourcesMapping defines model for targetToSourcesMapping.
+type TargetToSourcesMapping struct {
+	InferClassificationDefaults *bool                     `json:"inferClassificationDefaults,omitempty"`
+	InferFieldDefaults          *bool                     `json:"inferFieldDefaults,omitempty"`
+	InferStatusDefaults         *bool                     `json:"inferStatusDefaults,omitempty"`
+	InferSubtaskTypeDefault     *bool                     `json:"inferSubtaskTypeDefault,omitempty"`
+	IssueIdsOrKeys              *[]string                 `json:"issueIdsOrKeys,omitempty"`
+	TargetClassification        *[]*TargetClassification  `json:"targetClassification"`
+	TargetMandatoryFields       *[]*TargetMandatoryFields `json:"targetMandatoryFields"`
+	TargetStatus                *[]*TargetStatus          `json:"targetStatus"`
+}
+
 // MoveIssuesToBacklogJSONBody defines body for MoveIssuesToBacklog for application/json ContentType.
 type MoveIssuesToBacklogJSONBody struct {
 	Issues *[]string `json:"issues,omitempty"`
@@ -16935,6 +16998,9 @@ type SubmitBulkDeleteJSONRequestBody = IssueBulkDeletePayload
 
 // SubmitBulkEditJSONRequestBody defines body for SubmitBulkEdit for application/json ContentType.
 type SubmitBulkEditJSONRequestBody = IssueBulkEditPayload
+
+// SubmitBulkMoveJSONRequestBody defines body for SubmitBulkMove for application/json ContentType.
+type SubmitBulkMoveJSONRequestBody = IssueBulkMovePayload
 
 // SubmitBulkTransitionJSONRequestBody defines body for SubmitBulkTransition for application/json ContentType.
 type SubmitBulkTransitionJSONRequestBody = IssueBulkTransitionPayload

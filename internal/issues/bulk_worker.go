@@ -2,6 +2,7 @@ package issues
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -51,9 +52,9 @@ func BulkStep(ctx context.Context, db *pgxpool.Pool) (bool, error) {
 		var job int64
 		var owner, action string
 		var notify bool
-		var in input
+		var edits []byte
 		err := tx.QueryRow(ctx, `SELECT id,owner,action,notify,edits FROM bulk_jobs WHERE finished IS NULL
-			ORDER BY updated,id LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&job, &owner, &action, &notify, &in)
+			ORDER BY updated,id LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&job, &owner, &action, &notify, &edits)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -71,7 +72,9 @@ func BulkStep(ctx context.Context, db *pgxpool.Pool) (bool, error) {
 		}
 		var pos int
 		var id int64
-		if err := tx.QueryRow(ctx, `SELECT position,issue_id,transition FROM bulk_items WHERE job=$1 AND failure IS NULL ORDER BY position LIMIT 1`, job).Scan(&pos, &id, &in.transition); err != nil {
+		var transition string
+		var parent *int64
+		if err := tx.QueryRow(ctx, `SELECT position,issue_id,transition,parent_id FROM bulk_items WHERE job=$1 AND failure IS NULL ORDER BY position LIMIT 1`, job).Scan(&pos, &id, &transition, &parent); err != nil {
 			return err
 		}
 		message := ""
@@ -101,7 +104,18 @@ func BulkStep(ctx context.Context, db *pgxpool.Pool) (bool, error) {
 			case "archive":
 				_, err := archiveOne(r.Context(), one, u, id, true)
 				return err
+			case "move":
+				var plan map[string]destination
+				if err := json.Unmarshal(edits, &plan); err != nil {
+					return err
+				}
+				return moveOne(r.Context(), one, u, id, plan[transition], parent)
 			default:
+				var in input
+				if err := json.Unmarshal(edits, &in); err != nil {
+					return err
+				}
+				in.transition = transition
 				return s.changeIn(r, one, u, in)
 			}
 		})
@@ -126,6 +140,9 @@ func BulkStep(ctx context.Context, db *pgxpool.Pool) (bool, error) {
 				message = "invalid"
 				if action == "transition" {
 					message = "transition"
+				}
+				if reason := known.Fields["move"]; action == "move" && reason != "" {
+					message = reason
 				}
 				if known.Fields["subtasks"] != "" {
 					message = "subtasks"

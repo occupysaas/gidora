@@ -96,9 +96,11 @@ var issueSuggestions = `
  SELECT v.key || ' ' || v.summary, v.key FROM (SELECT p.key || '-' || i.number AS key, i.* FROM issues i
    JOIN projects p ON p.id = i.project_id WHERE ` + access.VisibleIssue("i", "$1") + ` AND ` + access.Listed("i")
 
-// A former key of the project works too. The parentheses around SELECT make
-// PostgreSQL look up the key once, and not again for each issue.
-const formerKey = `($2 ~ '-' AND v.project_id = (SELECT project_with_key(upper(split_part($2, '-', 1)))) AND starts_with(v.number::text, split_part($2, '-', 2)))`
+// A former key of the project works too, and so does the whole former key of an
+// issue that moved. The parentheses around SELECT make PostgreSQL look up each key
+// once, and not again for each issue.
+const formerKey = `($2 ~ '-' AND v.project_id = (SELECT project_with_key(upper(split_part($2, '-', 1)))) AND starts_with(v.number::text, split_part($2, '-', 2))
+   OR v.id = (SELECT issue_with_key(upper(split_part($2, '-', 1)), CASE WHEN $2 ~ '^[a-zA-Z][a-zA-Z0-9]*-[0-9]{1,9}$' THEN split_part($2, '-', 2)::integer END)))`
 
 // Digits can be in the number of any issue, and an index of three characters
 // doesn't help with fewer.

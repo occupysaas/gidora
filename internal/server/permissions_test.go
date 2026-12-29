@@ -58,6 +58,8 @@ func TestNamedPermissions(t *testing.T) {
 				results := who.want(200, "GET", "/rest/api/3/project/search?action="+action, "")
 				equal(t, action, len(results.at("values").([]any)) == 1, allowed)
 			}
+			shop := newShop(ada)
+			ada.want(204, "PUT", "/rest/gidora/1/project/SHOP/member/"+id, "")
 			ops := []struct {
 				key                string
 				grant              bool
@@ -89,6 +91,7 @@ func TestNamedPermissions(t *testing.T) {
 				{"SET_ISSUE_SECURITY", manage, "PUT", one, `{"fields":{"security":null}}`, 204},
 				{"MANAGE_WATCHERS", manage, "POST", one + "/watchers", `"` + s.ada + `"`, 204},
 				{"ADMINISTER_PROJECTS", manage, "PUT", project, `{"name":"Changed"}`, 200},
+				{"MOVE_ISSUES", write, "POST", moveIssues, `{"targetToSourcesMapping":{"` + shop + `,1":{"issueIdsOrKeys":["DEMO-2"]}}}`, 201},
 				{"DELETE_ISSUES", write, "DELETE", one, "", 204},
 				{"ADMINISTER", server, "GET", peoplePath, "", 200},
 				{"USER_PICKER", true, "GET", "/rest/api/3/user/search?query=Mei", "", 200},
@@ -106,7 +109,8 @@ func TestNamedPermissions(t *testing.T) {
 				if op.key == "ASSIGNABLE_USER" {
 					actor = ada
 				}
-				if !op.grant {
+				// Each issue that a job to move finds is refused by itself.
+				if !op.grant && op.key != "MOVE_ISSUES" {
 					want = 403
 					switch {
 					case op.key == "ASSIGNABLE_USER" || op.key == "MODIFY_REPORTER" && write:
@@ -118,6 +122,9 @@ func TestNamedPermissions(t *testing.T) {
 					}
 				}
 				result := actor.want(want, op.method, op.path, op.body)
+				if op.key == "MOVE_ISSUES" {
+					equal(t, "refused to move", who.finishMove(result.at("taskId").(string)) != "", !op.grant)
+				}
 				if op.key == "MODIFY_REPORTER" && want == 400 {
 					equal(t, "reporter error", result.at("errors", "reporter"), "Only an administrator can choose the reporter.")
 					got := who.want(200, "GET", one, "")

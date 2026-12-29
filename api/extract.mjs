@@ -70,6 +70,11 @@ schemas.SecuritySchemeMembersRequest.required = ['members']
 schemas.AssociateSecuritySchemeWithProjectDetails.properties.schemeId.nullable = true
 schemas.DefaultLevelValue.properties.defaultLevelId.nullable = true
 schemas.OldToNewSecurityLevelMappingsBean.properties.newLevelId.nullable = true
+// The lists of required properties name two that don't exist, and a value is a list or a document.
+schemas.IssueBulkMovePayload.required = ['targetToSourcesMapping']
+schemas.targetToSourcesMapping.required = ['issueIdsOrKeys']
+schemas.MovedFieldValue = { type: 'object', required: ['value'], properties: { retain: { type: 'boolean', default: true, nullable: true }, type: { type: 'string', enum: ['adf', 'raw'] }, value: {} } }
+schemas.targetMandatoryFields.properties.fields.additionalProperties = { $ref: refPrefix + 'MovedFieldValue' }
 // The description has sentences in place of the column and row keys.
 const position = schemas.DashboardGadgetPosition
 position.properties = { column: { type: 'integer', format: 'int32' }, row: { type: 'integer', format: 'int32' } }

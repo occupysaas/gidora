@@ -99,7 +99,7 @@ func (refs *references) add(item int64, key string) {
 func (refs references) link(ctx context.Context, tx pgx.Tx, viewer string, changed []int64) error {
 	// Lock once, in ID order. Count in a new snapshot after concurrent senders finish.
 	rows, err := tx.Query(ctx, `SELECT i.id,k.item FROM unnest($2::bigint[],$3::text[],$4::bigint[],$5::bigint[]) k(item,project,num,id)
- JOIN issues i ON i.id=k.id OR (k.project<>'' AND i.project_id=project_with_key(k.project) AND i.number=k.num)
+ JOIN issues i ON i.id=CASE WHEN k.project<>'' THEN issue_with_key(k.project,k.num) ELSE k.id END
  WHERE `+access.VisibleIssue("i", "$1")+` AND `+access.Listed("i")+` ORDER BY i.id FOR UPDATE OF i`, viewer, refs.items, refs.projects, refs.numbers, refs.ids)
 	if err != nil {
 		return err
