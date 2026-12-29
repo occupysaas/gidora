@@ -3,22 +3,27 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '../api/client'
 import { typeIcons } from '../issues/typeIcons'
+import { usePicturesStore } from '../people/pictures'
 import { useSessionStore } from '../stores/session'
 import AppButton from '../ui/AppButton.vue'
 import IconChoice from '../ui/IconChoice.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 
-// The picture that programs show beside the person's name: one of the fixed drawings.
-// The web app itself doesn't show people's pictures yet.
+// The picture beside the person's name, here and in programs: the first letter of the
+// name (programs show drawing 1), or one of the other drawings.
 // A choice is saved at once, and one made meanwhile right after it. If that fails,
 // the last saved one comes back.
 const { t } = useI18n()
 const session = useSessionStore()
+const pictures = usePicturesStore()
 const shown = ref<number>()
 const failed = ref(false)
 const saveFailed = ref(false)
 const busy = ref(false)
-const options = typeIcons.map((x, i) => ({ value: i + 1, label: t(x.label), icon: x.icon }))
+const options = computed(() => [
+  { value: 1, label: t('project.pictureLetter'), text: [...(session.user?.displayName ?? '').trim()][0]?.toLocaleUpperCase() ?? '?' },
+  ...typeIcons.slice(1).map((x, i) => ({ value: i + 2, label: t(x.label), icon: x.icon })),
+])
 
 async function load() {
   failed.value = false
@@ -30,7 +35,7 @@ async function load() {
       params: { path: { type: 'user' as never, entityId: accountId } },
     })
     const id = Number(data?.system?.find((a) => a.isSelected)?.id ?? 1)
-    if (data) shown.value = Number.isInteger(id) && id >= 1 && id <= options.length ? id : 1
+    if (data) shown.value = Number.isInteger(id) && id >= 1 && id <= typeIcons.length ? id : 1
     else failed.value = true
   } catch {
     failed.value = true
@@ -54,6 +59,7 @@ async function save(id: number) {
       const { response } = await api.PUT('/rest/gidora/1/avatar', { body: { id: String(next) } })
       if (!response.ok) throw new Error()
       saved = next
+      if (next && session.user?.accountId) pictures.set(session.user.accountId, next)
     }
   } catch {
     shown.value = saved

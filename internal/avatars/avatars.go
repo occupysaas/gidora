@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/gidora/internal/access"
+	"github.com/occupysaas/gidora/internal/api"
 	"github.com/occupysaas/gidora/internal/attachments"
 	"github.com/occupysaas/gidora/internal/audit"
 	"github.com/occupysaas/gidora/internal/auth"
@@ -34,6 +35,10 @@ const (
 	maxUpload = 2 << 20
 	// stored is the side of an uploaded picture as it is kept, in pixels.
 	stored = 128
+	// maxUploads is how many pictures of its own an owner can have.
+	maxUploads = 20
+	// maxPeople is how many people one request can ask about.
+	maxPeople = 100
 )
 
 // kind is a type of owner and where its pictures are.
@@ -62,6 +67,7 @@ var (
 	errFixed      = httpapi.Fail(http.StatusBadRequest, "The fixed avatars can't be deleted.")
 	errTooLarge   = httpapi.Fail(http.StatusRequestEntityTooLarge, "The picture is larger than 2 MB.")
 	errNoPicture  = httpapi.Fail(http.StatusBadRequest, "Send a PNG, JPEG or GIF picture.")
+	errFull       = httpapi.Fail(http.StatusBadRequest, fmt.Sprintf("There are %d pictures already. Delete one first.", maxUploads))
 	errOutside    = httpapi.Fail(http.StatusBadRequest, "The square lies outside the picture. Check x, y and size.")
 )
 
@@ -91,6 +97,7 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT "+project+"/avatar", s.Auth.Require(s.projectChoose))
 	mux.HandleFunc("DELETE "+project+"/avatar/{id}", s.Auth.Require(s.projectRemove))
 	mux.HandleFunc("PUT /rest/gidora/1/avatar", s.Auth.Require(s.chooseOwn))
+	mux.HandleFunc("GET /rest/gidora/1/avatars", s.Auth.Require(s.ofPeople))
 }
 
 // avatar is an avatar in the API's format.
@@ -247,6 +254,14 @@ func (s *Service) keep(w http.ResponseWriter, r *http.Request, u auth.User, name
 	err := pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
 		if err := allowed(tx); err != nil {
 			return err
+		}
+		// allowed locked the owner, so two uploads can't both take the last place.
+		var count int
+		if err := tx.QueryRow(r.Context(), "SELECT count(*) FROM avatars WHERE "+k.column+" = $1::text::"+k.cast, key).Scan(&count); err != nil {
+			return err
+		}
+		if count >= maxUploads {
+			return errFull
 		}
 		if err := audit.Record(r.Context(), tx, u.AccountID, "api"); err != nil {
 			return err
@@ -428,6 +443,31 @@ func (s *Service) chooseOwn(w http.ResponseWriter, r *http.Request, u auth.User)
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// ofPeople answers the drawings of the people that r names, for the web app.
+// It leaves out those who haven't chosen one and those the viewer doesn't see,
+// so that nobody learns which of the two it is.
+func (s *Service) ofPeople(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	ids := r.URL.Query()["accountId"]
+	if len(ids) < 1 || len(ids) > maxPeople {
+		return httpapi.Invalid(map[string]string{"accountId": fmt.Sprintf("Name 1 to %d people.", maxPeople)})
+	}
+	rows, err := s.DB.Query(r.Context(), `SELECT account_id, avatar_id::integer FROM users
+		WHERE account_id = ANY($1) AND avatar_id <> $2 AND account_id IN (SELECT visible_users($3)) ORDER BY account_id`,
+		ids, pictures.Fallback, u.AccountID)
+	if err != nil {
+		return err
+	}
+	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (a api.PersonAvatar, err error) {
+		err = row.Scan(&a.AccountId, &a.AvatarId)
+		return
+	})
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, found)
 	return nil
 }
 

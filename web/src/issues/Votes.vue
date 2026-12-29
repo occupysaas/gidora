@@ -3,6 +3,7 @@ import { onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
 import { catchFocus } from '../app/focus'
+import PersonPicture from '../people/PersonPicture.vue'
 import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
 import EmptyState from '../ui/EmptyState.vue'
@@ -86,7 +87,7 @@ async function change() {
       <template v-else>
         <p v-if="list.votes > list.voters.length">{{ t('vote.private') }}</p>
         <ul v-if="list.voters.length" class="grid gap-2 wrap-anywhere">
-          <li v-for="person in list.voters" :key="person.accountId"><bdi>{{ person.displayName }}</bdi></li>
+          <li v-for="person in list.voters" :key="person.accountId"><PersonPicture :person="person" /><bdi>{{ person.displayName }}</bdi></li>
         </ul>
       </template>
     </AppDialog>

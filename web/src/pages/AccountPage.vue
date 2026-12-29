@@ -14,6 +14,7 @@ import ProjectNotifications from '../account/ProjectNotifications.vue'
 import ApiTokens from '../account/ApiTokens.vue'
 import Programs from '../account/Programs.vue'
 import { forget } from '../notifications/device'
+import PersonPicture from '../people/PersonPicture.vue'
 import { useSessionStore } from '../stores/session'
 import AppButton from '../ui/AppButton.vue'
 import PageHeader from '../ui/PageHeader.vue'
@@ -66,7 +67,7 @@ async function signOut() {
   </div>
   <div class="grid max-w-3xl gap-8">
     <div v-if="session.user" class="min-w-0 wrap-anywhere">
-      <p class="text-lg font-bold"><bdi>{{ session.user.displayName }}</bdi></p>
+      <p class="text-lg font-bold"><PersonPicture :person="session.user" /><bdi>{{ session.user.displayName }}</bdi></p>
       <p class="text-muted"><bdi>{{ session.user.emailAddress }}</bdi></p>
       <p class="text-muted">{{ t('account.id') }} · <bdi>{{ session.user.accountId }}</bdi></p>
     </div>

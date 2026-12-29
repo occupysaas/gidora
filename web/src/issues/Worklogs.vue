@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
 import { readTime, useDates } from '../app/dates'
 import { catchFocus, focusError, showMore } from '../app/focus'
+import PersonPicture from '../people/PersonPicture.vue'
 import { isBlank, textLength, type Doc } from '../richtext/doc'
 import RichText from '../richtext/RichText'
 import RichTextEditor from '../richtext/RichTextEditor.vue'
@@ -132,7 +133,7 @@ async function submit() {
     <template v-else>
       <ul>
         <li v-for="item in items" :key="item.id" class="mb-3 border-b border-hair pb-2 wrap-anywhere">
-          <p :id="'work-' + item.id"><bdi class="font-bold">{{ item.author?.displayName }}</bdi> · {{ formatTime(item.started!) }} · <bdi>{{ duration(item.timeSpentSeconds) }}</bdi></p>
+          <p :id="'work-' + item.id"><PersonPicture :person="item.author" /><bdi class="font-bold">{{ item.author?.displayName }}</bdi> · {{ formatTime(item.started!) }} · <bdi>{{ duration(item.timeSpentSeconds) }}</bdi></p>
           <p v-if="item.visibility" class="text-sm">{{ note(item.visibility) }}</p>
           <RichText v-if="item.comment" :doc="item.comment as Doc" />
           <div class="mt-1 flex flex-wrap gap-2">

@@ -11,6 +11,7 @@ import { catchFocus, pageHeading } from '../app/focus'
 import { useUnsavedInside } from '../app/unsaved'
 import { useDates } from '../app/dates'
 import { pageTitle } from '../app/title'
+import PersonPicture from '../people/PersonPicture.vue'
 import RichText from '../richtext/RichText'
 import RichTextEditor from '../richtext/RichTextEditor.vue'
 import { textLength, type Doc } from '../richtext/doc'
@@ -331,7 +332,7 @@ const saveAssignee = () => store({ assignee: draft.value.assignee ? { accountId:
           <template #editor><RichTextEditor v-model="description" :place="{ issueKey: id }" /></template>
         </InlineEdit>
         <InlineEdit v-else-if="f.key === 'assignee'" :label="t('issue.assignee') + (f.required ? ' *' : '')" :hint="choiceHint('assignee')" :save="f.edit && can('ASSIGN_ISSUES') ? saveAssignee : undefined" @start="startAssignee()">
-          <bdi v-if="fields.assignee">{{ fields.assignee.displayName }}</bdi>
+          <template v-if="fields.assignee"><PersonPicture :person="fields.assignee" /><bdi>{{ fields.assignee.displayName }}</bdi></template>
           <span v-else class="text-muted">{{ t('issue.nobody') }}</span>
           <template #editor><SearchInput v-model="draft.assignee" people :options="choices.assignee ?? []" /></template>
         </InlineEdit>
@@ -367,7 +368,7 @@ const saveAssignee = () => store({ assignee: draft.value.assignee ? { accountId:
           <template #editor><TextInput v-model="draft.duedate" type="date" /></template>
         </InlineEdit>
         <InlineEdit v-else-if="f.key === 'reporter'" :label="t('issue.reporter') + (f.required ? ' *' : '')" :hint="choiceHint('reporter')" :save="f.edit && canEdit ? saveReporter : undefined" @start="startReporter">
-          <bdi>{{ fields.reporter?.displayName }}</bdi>
+          <PersonPicture :person="fields.reporter" /><bdi>{{ fields.reporter?.displayName }}</bdi>
           <template #editor><SearchInput v-model="draft.reporter" people :options="choices.reporter ?? []" /></template>
         </InlineEdit>
         <CustomField v-else-if="f.field" :class="part === 'text' && n > 0 && 'mt-6'" :field="f.field" :required="f.required" :value="fields[f.key]" :members="members" :place="{ issueKey: id }" :save="f.edit && canEdit ? save : undefined" />

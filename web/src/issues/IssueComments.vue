@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 import { api, type Schemas } from '../api/client'
 import { useDates } from '../app/dates'
 import { focusInView, showMore } from '../app/focus'
+import PersonPicture from '../people/PersonPicture.vue'
 import type { Doc } from '../richtext/doc'
 import RichText from '../richtext/RichText'
 import { toEditor } from '../richtext/schema'
@@ -149,7 +150,7 @@ async function remove() {
       <li v-for="comment in items" :key="comment.id" :data-comment="comment.id" class="border-b border-hair py-3 first:pt-0">
         <div class="-me-3 mb-1 flex min-h-11 items-center">
           <p :id="`comment-${comment.id}`" class="min-w-0 grow wrap-anywhere">
-            <bdi class="font-bold">{{ comment.author?.displayName }}</bdi>
+            <PersonPicture :person="comment.author" /><bdi class="font-bold">{{ comment.author?.displayName }}</bdi>
             <span class="ms-2 text-sm text-muted">{{ formatTime(comment.created!) }}<template v-if="comment.updated !== comment.created"> · {{ t('comment.edited', { date: formatTime(comment.updated!) }) }}</template></span>
             <span v-if="comment.automation" data-by-rule class="block text-sm">{{ ruleMark(comment.automation) }}</span>
             <span v-if="comment.visibility" data-limited class="flex items-start gap-1 text-sm font-bold"><AppIcon name="lock" /><span class="min-w-0">{{ note(comment.visibility) }}</span></span>

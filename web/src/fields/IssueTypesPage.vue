@@ -6,7 +6,7 @@ import { catchFocus, focusError } from '../app/focus'
 import { useNames } from '../issues/names'
 import { levels } from '../issues/levels'
 import { typeIcons } from '../issues/typeIcons'
-import { uploadedPicture } from '../issues/uploads'
+import { ownPictures, uploadedPicture } from '../issues/uploads'
 import TypeName from '../issues/TypeName.vue'
 import { trashed } from '../projects/trash'
 import TrashNotice from '../projects/TrashNotice.vue'
@@ -59,14 +59,14 @@ const upload = computed(() => {
   const url = uploadedPicture('issuetype', id)
   return url ? { id: id!, url } : undefined
 })
-/** Uploads a picture for the type being edited; a new type gets one once it is saved. */
-const send = computed(() => {
-  const id = chosen.value?.id
-  return id === undefined ? undefined : (file: File) => api.POST('/rest/api/3/issuetype/{id}/avatar2', {
-    params: { path: { id }, query: { size: 0 } }, body: file as never, bodySerializer: (b) => b as unknown as Blob,
-    headers: { 'Content-Type': file.type || 'application/octet-stream' },
-  })
-})
+/** The pictures of the one being edited; a new one gets some once it is saved. */
+const chosenId = computed(() => chosen.value?.id)
+const pictures = computed(() => chosenId.value === undefined ? undefined : ownPictures('issuetype', chosenId.value))
+/** The one being edited may have shown the deleted picture, and then shows drawing 1. */
+function pictureRemoved(id: number) {
+  if (chosen.value?.avatarId === id) chosen.value = { ...chosen.value, avatarId: 1 }
+  void load()
+}
 const stuck = computed(() => removing.value && !!chosen.value?.inUse && !alternatives.value.length)
 let busy = false
 
@@ -209,7 +209,7 @@ async function submit() {
         <FormField :label="t('project.name') + ' *'" :error="errors.name"><TextInput v-model="name" dir="auto" autocomplete="off" /></FormField>
         <FormField :label="t('issue.description')" :error="errors.description"><TextArea v-model="description" /></FormField>
         <FormField v-if="!chosen" :label="t('types.level') + ' *'" :hint="t('types.levelStays')"><SelectInput v-model="level" :options="levelChoices" /></FormField>
-        <PictureChoice v-model="icon" v-model:uploading="uploading" :label="t('types.icon')" :options="icons" :upload="upload" :send="send" :owner="chosen?.id" />
+        <PictureChoice v-model="icon" v-model:uploading="uploading" :label="t('types.icon')" :options="icons" :upload="upload" :pictures="pictures" @removed="pictureRemoved" />
         <p v-if="!chosen">{{ t('types.next') }}</p>
       </template>
       <p role="alert" class="text-accent">

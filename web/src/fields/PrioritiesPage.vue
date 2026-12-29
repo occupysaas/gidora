@@ -7,7 +7,7 @@ import { useNames } from '../issues/names'
 import PriorityName from '../issues/PriorityName.vue'
 import { priorityIcons } from '../issues/priorityIcons'
 import { neutralColour } from '../issues/priorityColours'
-import { uploadedPicture } from '../issues/uploads'
+import { ownPictures, uploadedPicture } from '../issues/uploads'
 import { trashed } from '../projects/trash'
 import TrashNotice from '../projects/TrashNotice.vue'
 import AppButton from '../ui/AppButton.vue'
@@ -56,14 +56,14 @@ const upload = computed(() => {
   const url = uploadedPicture('priority', id)
   return url ? { id: id!, url } : undefined
 })
-/** Uploads a picture for the priority being edited; a new one gets one once it is saved. */
-const send = computed(() => {
-  const id = chosen.value?.id
-  return id === undefined ? undefined : (file: File) => api.POST('/rest/api/3/universal_avatar/type/{type}/owner/{entityId}', {
-    params: { path: { type: 'priority', entityId: id }, query: { size: 0 } }, body: file as never, bodySerializer: (b) => b as unknown as Blob,
-    headers: { 'Content-Type': file.type || 'application/octet-stream' },
-  })
-})
+/** The pictures of the one being edited; a new one gets some once it is saved. */
+const chosenId = computed(() => chosen.value?.id)
+const pictures = computed(() => chosenId.value === undefined ? undefined : ownPictures('priority', chosenId.value))
+/** The one being edited may have shown the deleted picture, and then shows drawing 1. */
+function pictureRemoved(id: number) {
+  if (chosen.value?.avatarId === id) chosen.value = { ...chosen.value, avatarId: 1 }
+  void load()
+}
 const alternatives = computed(() => (data.value?.priorities ?? []).filter((p) => p.id !== chosen.value?.id).map((p) => ({ value: p.id, label: names('priority', p.name) })))
 const stuck = computed(() => removing.value && !!chosen.value?.inUse && !alternatives.value.length)
 let busy = false
@@ -230,7 +230,7 @@ const makeDefault = (p: Priority) => act(() => api.PUT('/rest/api/3/priority/def
         <FormField :label="t('project.name') + ' *'" :error="errors.name"><TextInput v-model="name" dir="auto" autocomplete="off" /></FormField>
         <FormField :label="t('issue.description')" :error="errors.description"><TextArea v-model="description" /></FormField>
         <FormField :label="t('priorities.colour') + ' *'" :hint="t('priorities.colourHint')" :error="errors.statusColor"><TextInput v-model="colour" dir="ltr" autocomplete="off" /></FormField>
-        <PictureChoice v-model="icon" v-model:uploading="uploading" :label="t('types.icon')" :options="icons" :upload="upload" :send="send" :owner="chosen?.id" />
+        <PictureChoice v-model="icon" v-model:uploading="uploading" :label="t('types.icon')" :options="icons" :upload="upload" :pictures="pictures" @removed="pictureRemoved" />
         <p v-if="!chosen">{{ t('priorities.next') }}</p>
       </template>
       <p role="alert" class="text-accent">
