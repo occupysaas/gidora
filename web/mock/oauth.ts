@@ -21,7 +21,8 @@ function find(state: State, id?: string) {
 function validate(body: Schemas['ProgramDetails'], own = false) {
   if (own && !body.confidential) throw new ApiError(400, '', { ownAccount: 'Only a confidential program can have an account.' })
   if (body.name?.includes('\0') || body.description?.includes('\0') || !body.name?.trim() || body.name.length > 100 || body.description.length > 1000 || !body.scopes?.length || new Set(body.scopes).size !== body.scopes.length || body.scopes.some((s) => !Object.keys(permissions).includes(s))) throw new ApiError(400)
-  if ((!body.redirects?.length && !own) || body.redirects.length > 10 || new Set(body.redirects).size !== body.redirects.length || body.redirects.some((a) => !validReturn(a))) throw new ApiError(400, '', { redirects: 'Invalid address' })
+  const redirects = body.redirects ?? []
+  if ((!redirects.length && !own) || redirects.length > 10 || new Set(redirects).size !== redirects.length || redirects.some((a) => !validReturn(a))) throw new ApiError(400, '', { redirects: 'Invalid address' })
 }
 function end(state: State, id: string) {
   state.oauth.grants = state.oauth.grants.filter((g) => g.id !== id)

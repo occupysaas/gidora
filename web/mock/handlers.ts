@@ -127,7 +127,7 @@ function finishLink(state: State, id: string) {
   return redirect('/account')
 }
 function link(state: State, id: string) {
-  if (!userOf(state, id).active) throw notFound('The person')
+  if (!userOf(state, id).active || !userOf(state, id).emailAddress) throw notFound('The person')
   const token = randomUUID()
   state.links.set(id, { hash: hash(token), until: Date.now() + 7 * 86400000 })
   return { token }
@@ -605,7 +605,7 @@ export const handlers: Handlers = {
   emailInvitation: ({ state, params }) => {
     emailing(state)
     if (state.signInSettings.passwords) throw new ApiError(409, 'Passwords are turned on. Send a password link instead.')
-    if (!state.users.some((u) => u.accountId === params.accountId && u.active)) throw notFound('The person')
+    if (!state.users.some((u) => u.accountId === params.accountId && u.active && u.emailAddress)) throw notFound('The person')
     return undefined
   },
   getEmailNotifications: ({ state }) => !state.noEmails.has(state.me),
@@ -725,7 +725,7 @@ export const handlers: Handlers = {
   getSession: session,
   signIn: (c) => {
     passwordsAllowed(c.state)
-    const found = c.state.users.find((u) => u.active && u.emailAddress === c.body.email.trim().toLowerCase())
+    const found = c.state.users.find((u) => u.active && u.emailAddress && u.emailAddress === c.body.email.trim().toLowerCase())
     if (!found || !c.body.password || (c.state.passwords.has(found.accountId) && c.state.passwords.get(found.accountId) !== hash(c.body.password))) throw new ApiError(401, 'The email address or password is wrong.')
     Object.assign(c.state, { me: found.accountId, signedIn: true, viaProvider: '' })
     c.state.devices = c.state.devices.filter((d) => !d.current)
@@ -769,6 +769,7 @@ export const handlers: Handlers = {
   changeAccount: ({ state, params, body }) => {
     admin(state)
     const u = userOf(state, params.accountId)
+    if (!u.emailAddress) throw new ApiError(400, 'This is the account of a program. Change the program instead.')
     const id = u.accountId
     const active = body.active ?? u.active
     const administrator = body.administrator ?? state.admins.has(id)
@@ -1240,7 +1241,7 @@ export const handlers: Handlers = {
   },
   findUsersWithBrowsePermission: ({ state, view, query }) => {
     const sees = mentionPlace(state, query)
-    return page(query, people(state, query).filter((u) => sees(u.accountId))).values.map(view.user)
+    return page(query, people(state, query).filter((u) => u.emailAddress && sees(u.accountId))).values.map(view.user)
   },
   findGroupsToMention: ({ state, query }) => {
     const sees = mentionPlace(state, query)

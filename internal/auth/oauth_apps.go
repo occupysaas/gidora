@@ -239,6 +239,12 @@ func (s *Service) saveProgram(w http.ResponseWriter, r *http.Request, u User) er
 			out.Secret = &secret
 			hash = hashSecret(secret)
 		}
+		if own && id != "" {
+			// Before the program, in the same order as LockProgram.
+			if _, err := tx.Exec(ctx, "SELECT FROM users WHERE account_id=(SELECT own_account FROM oauth_apps WHERE id=$1) FOR NO KEY UPDATE", id); err != nil {
+				return err
+			}
+		}
 		var row pgx.Row
 		switch {
 		case id == "":
@@ -317,6 +323,11 @@ func followProgram(ctx context.Context, tx pgx.Tx, p api.Program, active bool) e
 		return endAccess(ctx, tx, *p.AccountId)
 	}
 	if _, err := tx.Exec(ctx, "UPDATE oauth_grants SET scopes=array_remove($2,'offline_access') WHERE account_id=$1", p.AccountId, p.Scopes); err != nil {
+		return err
+	}
+	// Otherwise they would wake up if it got the permission back.
+	if _, err := tx.Exec(ctx, `DELETE FROM webhooks WHERE grant_id IN (SELECT id FROM oauth_grants
+ WHERE account_id=$1 AND NOT scopes@>ARRAY['read:jira-work','manage:jira-webhook'])`, p.AccountId); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, "DELETE FROM oauth_tokens t USING oauth_grants g WHERE g.id=t.grant_id AND g.account_id=$1 AND NOT t.scopes<@$2", p.AccountId, p.Scopes)
