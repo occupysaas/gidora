@@ -14,8 +14,6 @@ async function large(page: Page, totals: Record<string, number>, columns = Objec
     const id = String(Number(status) * 1000 + n)
     return { id, key: `${key}-${id}`, fields: { summary, status: { id: status, name: names[status] }, issuetype: { name: 'Task' }, priority: { name: 'Medium' } } }
   }
-  // News of the project's own issue can come late. The board would read these answers again, which don't know what moved.
-  await page.route('**/rest/gidora/1/news', (route) => route.fulfill({ status: 503 }))
   await page.route('**/board-columns', (route) => route.fulfill({ json: { automatic: false, columns, statuses, counts: totals } }))
   await page.route('**/rest/software/1.0/board/*/issue?*', (route) => route.abort())
   await page.route('**/board-issues?*', (route) => {

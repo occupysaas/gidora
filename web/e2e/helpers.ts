@@ -3,8 +3,17 @@ import { expect, type APIRequestContext, type Locator, type Page } from '@playwr
 import type { createMockServer } from '../mock/server'
 import { misaligned } from './alignment'
 
-/** Opens a page with a language and theme already chosen. */
+/**
+ * Opens a page with a language and theme already chosen, but without live updates. News of
+ * what a test just added can come late. The page would read everything again in the middle of the test.
+ */
 export async function open(page: Page, path: string, locale = 'en', theme = 'light') {
+  await page.route('**/rest/gidora/1/news', (route) => route.fulfill({ status: 503 }))
+  await openLive(page, path, locale, theme)
+}
+
+/** Opens a page that also hears what others change. */
+export async function openLive(page: Page, path: string, locale = 'en', theme = 'light') {
   await page.addInitScript(([l, t]) => {
     localStorage.setItem('gidora.locale', l!)
     localStorage.setItem('gidora.theme', t!)
