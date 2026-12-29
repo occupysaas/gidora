@@ -4,6 +4,7 @@
 import { Schema, type Attrs, type MarkSpec, type Node as EditorNode, type NodeSpec } from 'prosemirror-model'
 import { isSafeLink, nodes, type Doc, type Mark, type Node } from './doc'
 import { pictureText } from './pictures'
+import { TableMap } from 'prosemirror-tables'
 
 const extra = { extra: { default: null } }
 const block = (spec: NodeSpec): NodeSpec => ({ group: 'block', ...spec, attrs: { ...extra, ...spec.attrs } })
@@ -19,6 +20,20 @@ const fromPage = (kind: string) => ({
       return false
     }
   },
+})
+/** The columns of a pasted cell. Some pages write a high number for "all of them". */
+function columns(cell: HTMLTableCellElement) {
+  if (cell.colSpan <= 50) return cell.colSpan
+  return Math.max(1, ...[...(cell.closest('table')?.rows ?? [])].map((row) => row.cells.length))
+}
+const cell = (tag: 'td' | 'th', role: string): NodeSpec => ({
+  content: 'block+',
+  tableRole: role,
+  isolating: true,
+  // The package needs `colwidth`. Widths stay in `extra`, or it would copy them to other cells.
+  attrs: { colspan: { default: 1 }, rowspan: { default: 1 }, colwidth: { default: null }, ...extra },
+  parseDOM: [{ tag, getAttrs: (dom) => ({ colspan: columns(dom as HTMLTableCellElement), rowspan: Math.max(1, (dom as HTMLTableCellElement).rowSpan) }) }],
+  toDOM: ({ attrs }) => [tag, { ...(attrs.colspan > 1 && { colspan: attrs.colspan }), ...(attrs.rowspan > 1 && { rowspan: attrs.rowspan }) }, 0],
 })
 const mark = (tags: string[], spec: MarkSpec = {}): MarkSpec => ({ parseDOM: tags.map((tag) => ({ tag })), toDOM: () => [tags[0]!, 0], ...spec })
 
@@ -51,6 +66,17 @@ export const schema = new Schema({
       parseDOM: [{ tag: 'pre', preserveWhitespace: 'full' }],
       toDOM: () => ['pre', { dir: 'ltr' }, ['code', 0]],
     }),
+    table: block({
+      content: 'tableRow+',
+      tableRole: 'table',
+      isolating: true,
+      parseDOM: [{ tag: 'table' }],
+      toDOM: () => ['div', { class: 'rich-table' }, ['table', ['tbody', 0]]],
+    }),
+    // A row can be empty if cells above reach into all of it.
+    tableRow: { content: '(tableCell | tableHeader)*', tableRole: 'row', attrs: extra, parseDOM: [{ tag: 'tr' }], toDOM: () => ['tr', 0] },
+    tableCell: cell('td', 'cell'),
+    tableHeader: cell('th', 'header_cell'),
     rule: block({ parseDOM: [{ tag: 'hr' }], toDOM: () => ['hr'] }),
     unknownBlock: { group: 'block', atom: true, attrs: json, parseDOM: [fromPage('unknown-block')], toDOM: (node) => ['div', { 'data-unknown-block': JSON.stringify(node.attrs.json) }] },
     // `json` is the whole node as it was, and `alt` the description now.
@@ -102,6 +128,43 @@ export const headingTag = (level: unknown) => `h${Math.min(6, Math.max(1, Number
 const own: Record<string, string[]> = { heading: ['level'], orderedList: ['order'], codeBlock: ['language'], link: ['href'], mention: ['id', 'text'] }
 const plainMarks = new Set(['strong', 'em', 'strike', 'code'])
 
+const cellTypes = ['tableCell', 'tableHeader']
+const isSpan = (value: unknown) => value === undefined || (Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 1000)
+const mostPlaces = 20_000
+
+/** The table for the editor, or undefined if the editor couldn't handle it. */
+function tableIn(node: Node): object | undefined {
+  const rows = node.content ?? []
+  const cells = rows.flatMap((row) => row.content ?? [])
+  if (!cells.length || !cells.every((c) => cellTypes.includes(c.type) && isSpan(c.attrs?.colspan) && isSpan(c.attrs?.rowspan))) return
+  // Before the map is made, because that takes the memory.
+  if (rows.length * Math.max(...rows.map((row) => (row.content ?? []).reduce((sum, c) => sum + Number(c.attrs?.colspan ?? 1), 0))) > mostPlaces) return
+  try {
+    const table = schema.nodeFromJSON(known(node))
+    table.check()
+    const { width, height, problems } = TableMap.get(table)
+    if (width * height > mostPlaces) return
+    // The package would add missing cells to the first row at its start.
+    const missing = (at: number) => problems?.reduce((sum, p) => (p.type === 'missing' && p.row === at ? sum + p.n : sum), 0) ?? 0
+    const filled = rows.map((row, i) => (missing(i) ? { ...row, content: [...(row.content ?? []), ...Array.from({ length: missing(i) }, () => ({ type: 'tableCell' }))] } : row))
+    return known({ ...node, content: filled })
+  } catch {
+    return
+  }
+}
+
+/** The attributes of a cell to save. `was` is what it had, so that nothing changes without need. */
+function cellOut({ colspan, rowspan }: Attrs, was: Attrs = {}) {
+  const { colspan: across = 1, rowspan: _, colwidth, ...others } = was
+  return {
+    ...others,
+    ...((colspan !== 1 || 'colspan' in was) && { colspan }),
+    ...((rowspan !== 1 || 'rowspan' in was) && { rowspan }),
+    // The widths have one entry for each column.
+    ...(colwidth !== undefined && colspan === across && { colwidth }),
+  }
+}
+
 /** With a caption or several files, it goes through the editor as unknown content. */
 const isPicture = (node: Node) => node.type === 'mediaSingle' && Array.isArray(node.content) && node.content.length === 1 && node.content[0]?.type === 'media'
 
@@ -131,14 +194,23 @@ function markIn(m: Mark) {
 }
 
 function nodeIn(node: Node, inText: boolean): object {
-  const { type, text, attrs, marks, content, ...others } = node
-  if (type === 'text' && !attrs && Object.keys(others).length === 0) return { type, text, marks: marks?.map(markIn) }
+  const { type, text, attrs, content, ...others } = node
+  const { marks, ...unusual } = others
+  if (type === 'text' && !attrs && Object.keys(unusual).length === 0) return { type, text, marks: marks?.map(markIn) }
   if (!inText && isPicture(node)) return { type: 'picture', attrs: { json: node, alt: pictureText(content![0]) } }
   if (!schema.nodes[type] || type === 'text' || type === 'picture' || type === 'doc' || type.startsWith('unknown')) return { type: inText ? 'unknownInline' : 'unknownBlock', attrs: { json: node } }
-  const { known, rest } = split(type, attrs)
+  if (type === 'table') return (!inText && tableIn(node)) || { type: inText ? 'unknownInline' : 'unknownBlock', attrs: { json: node } }
+  return known(node)
+}
+
+/** A node of a type that the editor has. */
+function known({ type, text: _, attrs, marks, content, ...others }: Node): object {
+  const isCell = cellTypes.includes(type)
+  const { known: own, rest } = isCell ? { known: { colspan: attrs?.colspan ?? 1, rowspan: attrs?.rowspan ?? 1 }, rest: attrs } : split(type, attrs)
   const kept = { ...others, ...(rest && { attrs: rest }), ...(marks && { marks }) }
-  const holdsText = schema.nodes[type].inlineContent
-  return { type, attrs: { ...known, extra: Object.keys(kept).length > 0 ? kept : null }, content: content?.map((n) => nodeIn(n, holdsText)) }
+  const holdsText = schema.nodes[type]!.inlineContent
+  const inside = isCell && !content?.length ? [{ type: 'paragraph' }] : content
+  return { type, attrs: { ...own, extra: Object.keys(kept).length > 0 ? kept : null }, content: inside?.map((n) => nodeIn(n, holdsText)) }
 }
 
 /** The document for the editor, or null if it is built in a way that the
@@ -158,7 +230,7 @@ function nodeOut(node: EditorNode): Node {
   if (node.type.name === 'picture') return pictureOut(node)
   const { json: unknown, extra: kept, ...known } = node.attrs
   if (unknown) return unknown as Node
-  const attrs = { ...Object.fromEntries(Object.entries(known).filter(([, value]) => value !== null)), ...kept?.attrs }
+  const attrs = cellTypes.includes(node.type.name) ? cellOut(known, kept?.attrs) : { ...Object.fromEntries(Object.entries(known).filter(([, value]) => value !== null)), ...kept?.attrs }
   const marks = node.marks.map((m): Mark => (m.attrs.json as Mark | undefined) ?? (m.type.name === 'link' ? { type: 'link', attrs: { href: m.attrs.href, ...m.attrs.extra } } : { type: m.type.name }))
   return {
     ...kept,
