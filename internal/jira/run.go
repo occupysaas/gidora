@@ -141,10 +141,10 @@ func (s *Runner) load(ctx context.Context, viewer string, forChange bool) (run, 
 			if j.Step != "done" {
 				p.Findings = []api.JiraFinding{}
 			}
-			err = s.db.QueryRow(ctx, `SELECT count(*) FILTER(WHERE m.kind='issue'),count(*) FILTER(WHERE m.kind='attachment'),
+			err = s.db.QueryRow(ctx, `SELECT count(*) FILTER(WHERE m.kind='issue'),count(*) FILTER(WHERE m.kind='attachment'),count(*) FILTER(WHERE m.kind IN ('weblinks','weblinks_denied')),
  coalesce(max(j.accounts_created),0),coalesce(bool_or(j.state='done'),false)
  FROM jira_imports j LEFT JOIN jira_ids m ON m.project_id=j.project_id
- WHERE j.site=$1 AND j.project_id=project_with_key($2) AND j.project_id IN (SELECT visible_projects($3))`, j.Site, p.Key, viewer).Scan(&p.Issues, &p.Files, &p.Accounts, &p.Done)
+ WHERE j.site=$1 AND j.project_id=project_with_key($2) AND j.project_id IN (SELECT visible_projects($3))`, j.Site, p.Key, viewer).Scan(&p.Issues, &p.Files, &p.Complete, &p.Accounts, &p.Done)
 			if err != nil {
 				return j, err
 			}
@@ -358,6 +358,9 @@ func (s *Runner) change(ctx context.Context, viewer string, in api.JiraAction) (
 	}
 	for i := range j.Projects {
 		p := &j.Projects[i]
+		if in.Action == "start" && p.Issues > 0 {
+			p.Estimate = p.Issues // The check has counted them.
+		}
 		p.Issues = 0
 		if in.Action != "resume" || !j.importing {
 			p.Findings = []api.JiraFinding{}

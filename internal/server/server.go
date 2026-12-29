@@ -232,15 +232,18 @@ func New(c Config) (http.Handler, error) {
 }
 
 // serverInfo says "Cloud" because clients use it to choose which API to speak.
-func serverInfo(origin, version string) api.ServerInformation {
-	kind, title, now := "Cloud", "Gidora", time.Now().UTC()
+func serverInfo(origin, version string) any {
+	kind, title := "Cloud", "Gidora"
 	// Clients expect three numbers, so dev has 0, 0, 0.
 	numbers := make([]int32, 3)
 	_, _ = fmt.Sscanf(version, "%d.%d.%d", &numbers[0], &numbers[1], &numbers[2])
-	return api.ServerInformation{
+	return struct {
+		api.ServerInformation
+		ServerTime string `json:"serverTime"`
+	}{api.ServerInformation{
 		BaseUrl: &origin, DisplayUrl: &origin, DeploymentType: &kind, ServerTitle: &title,
-		Version: &version, VersionNumbers: &numbers, ServerTime: &now,
-	}
+		Version: &version, VersionNumbers: &numbers,
+	}, time.Now().UTC().Format(issues.TimeFormat)}
 }
 
 // webApp serves the built files. Any other path gets index.html, because the

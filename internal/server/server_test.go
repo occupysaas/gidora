@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,9 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
+
+	"github.com/occupysaas/gidora/internal/issues"
 )
 
 func get(t *testing.T, app fs.FS, method, path string) *httptest.ResponseRecorder {
@@ -98,9 +102,16 @@ func TestWebAppNotBuilt(t *testing.T) {
 func TestServerInfoVersion(t *testing.T) {
 	t.Parallel()
 	for version, want := range map[string][]int32{"dev": {0, 0, 0}, "0.1.0-rc.1": {0, 1, 0}, "1.20.3": {1, 20, 3}} {
-		info := serverInfo("http://example.com", version)
-		if *info.Version != version || !slices.Equal(*info.VersionNumbers, want) {
-			t.Errorf("%s: version = %s, numbers = %v, want %v", version, *info.Version, *info.VersionNumbers, want)
+		data, err := json.Marshal(serverInfo("http://example.com", version))
+		var info struct {
+			Version, ServerTime string
+			VersionNumbers      []int32
+		}
+		if err != nil || json.Unmarshal(data, &info) != nil || info.Version != version || !slices.Equal(info.VersionNumbers, want) {
+			t.Errorf("%s: %s, %v, want %v", version, data, err, want)
+		}
+		if _, err := time.Parse(issues.TimeFormat, info.ServerTime); err != nil {
+			t.Error(err)
 		}
 	}
 }

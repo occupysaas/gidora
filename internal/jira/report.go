@@ -309,6 +309,9 @@ func (r *report) history(key string, h History) {
 	r.people.add(h.Author)
 	for _, item := range h.Items {
 		field := item.key()
+		if r.defs.computed[field] {
+			continue
+		}
 		kind := r.defs.fields[field].Kind
 		if field == "assignee" || field == "reporter" || kind == "userpicker" {
 			r.people.add(Person{AccountID: item.From, DisplayName: item.FromString})

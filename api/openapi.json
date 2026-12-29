@@ -50906,6 +50906,7 @@
           "reason",
           "estimate",
           "issues",
+          "complete",
           "files",
           "accounts",
           "done",
@@ -50926,6 +50927,10 @@
           },
           "issues": {
             "type": "integer"
+          },
+          "complete": {
+            "type": "integer",
+            "description": "How many of the issues have their watchers, votes, web links and files."
           },
           "files": {
             "type": "integer"
