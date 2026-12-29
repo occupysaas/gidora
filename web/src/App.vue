@@ -76,7 +76,8 @@ onBeforeUnmount(() => removeEventListener('beforeunload', onUnload))
 // After moving to another page, start keyboards and screen readers at its heading.
 router.afterEach(async (to, from, failure) => {
   menuOpen.value = false
-  if (!failure && to.path !== from.path) creating.value = false
+  // The first page can still be on its way when someone opens the dialog.
+  if (!failure && from.matched.length && to.path !== from.path) creating.value = false
   if (!failure && to.path !== from.path) pageTitle.value = ''
   if (failure || from.matched.length === 0 || to.path === from.path) return
   await nextTick()
