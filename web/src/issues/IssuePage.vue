@@ -34,6 +34,7 @@ import CustomField from './CustomField.vue'
 import { isPartField, partField, partLabels, partOptions, type PartField } from './customFields'
 import { useIssueMetadata } from './useIssueMetadata'
 import Development from './Development.vue'
+import ProgramCards from './ProgramCards.vue'
 import IssueAttachments from './IssueAttachments.vue'
 import { duration, seconds } from './duration'
 import IssueActivity from './IssueActivity.vue'
@@ -402,6 +403,7 @@ const saveAssignee = () => store({ assignee: draft.value.assignee ? { accountId:
       <IssueAttachments v-if="part === 'text'" class="mt-8" :issue="id" :files="fields.attachment ?? []" :can="can" @changed="refresh" />
       <IssueChildren v-if="part === 'text' && level > levels.subtask" :key="level" class="mt-8" :issue="id" :fields="fields" :can-create="can('CREATE_ISSUES')" :refresh="refreshAfterMove" />
       <IssueLinks v-if="part === 'text'" class="mt-8" :issue="id" :links="fields.issuelinks ?? []" :can-link="can('LINK_ISSUES')" :refresh="refreshAfterMove" />
+      <ProgramCards v-if="part === 'text'" :key="'cards-' + id" :issue="id" />
       <Development v-if="part === 'text'" :key="'development-' + id" :issue="id" />
       <IssueActivity v-if="part === 'text'" ref="activity" class="issue-activity" :issue="id" :fields="fields" :can="can" @changed="refresh" />
       <template v-if="part === 'rest'">

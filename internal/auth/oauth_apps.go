@@ -17,7 +17,7 @@ import (
 
 const oauthPath = "/rest/gidora/1/oauth/"
 
-var scopes = []string{"read:jira-work", "write:jira-work", "read:jira-user", "manage:jira-project", "manage:jira-configuration", "manage:jira-webhook", "send:gidora-development", "offline_access"}
+var scopes = []string{"read:jira-work", "write:jira-work", "read:jira-user", "manage:jira-project", "manage:jira-configuration", "manage:jira-webhook", "send:gidora-development", "send:gidora-cards", "offline_access"}
 var missingProgram = httpapi.Fail(404, "Program not found.")
 
 func (s *Service) OAuthRoutes(mux *http.ServeMux) {

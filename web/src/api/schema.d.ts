@@ -6276,6 +6276,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rest/gidora/1/issue/{issueIdOrKey}/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getIssueCard"];
+        put: operations["setIssueCard"];
+        post?: never;
+        delete: operations["deleteIssueCard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rest/gidora/1/issue/{issueIdOrKey}/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getIssueCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rest/gidora/1/issue/{issueIdOrKey}/comment-visibility": {
         parameters: {
             query?: never;
@@ -8369,6 +8401,24 @@ export interface components {
         BulkWorklogKeyResponseBean: {
             worklogs?: components["schemas"]["WorklogKeyResult"][];
         };
+        CardDetails: {
+            /** @description One line, at most 255 characters. */
+            title: string;
+            /**
+             * @description Gidora shows it with a translated word. Omit it for none.
+             * @enum {string}
+             */
+            state?: "good" | "inProgress" | "attention" | "problem";
+            lines?: components["schemas"]["CardLine"][];
+            /** @description Where the title leads: a complete HTTPS or HTTP address. */
+            url?: string;
+        };
+        CardLine: {
+            /** @description At most 100 characters. */
+            name: string;
+            /** @description At most 255 characters. */
+            value: string;
+        };
         CategoryCounts: {
             /** @enum {string} */
             category: "new" | "indeterminate" | "done" | "unknown";
@@ -9562,6 +9612,25 @@ export interface components {
         };
         IssueBulkWatchOrUnwatchPayload: {
             selectedIssueIdsOrKeys: string[];
+        };
+        IssueCard: {
+            /** @description The name of the registered program. */
+            program: string;
+            /** @description One line, at most 255 characters. */
+            title: string;
+            /**
+             * @description Gidora shows it with a translated word. Omit it for none.
+             * @enum {string}
+             */
+            state?: "good" | "inProgress" | "attention" | "problem";
+            lines: components["schemas"]["CardLine"][];
+            /** @description Where the title leads: a complete HTTPS or HTTP address. */
+            url?: string;
+            /** Format: date-time */
+            updated: string;
+        };
+        IssueCards: {
+            cards: components["schemas"]["IssueCard"][];
         };
         IssueChangeLog: {
             readonly changeHistories?: components["schemas"]["Changelog"][];
@@ -42252,6 +42321,192 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getIssueCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                issueIdOrKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueCard"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setIssueCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                issueIdOrKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardDetails"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteIssueCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                issueIdOrKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getIssueCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                issueIdOrKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueCards"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

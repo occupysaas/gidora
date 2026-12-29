@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- [Programs can show a card on an issue](docs/oauth.md#show-a-card-on-an-issue), with a title, a state, a few lines and a link.
 - [Programs can have an account of their own](docs/oauth.md#an-account-of-its-own), so a build server no longer depends on a person's access. A secret can be replaced without a break.
 - [Issues can move to another project](docs/designs/a29-move-issues.md): select them in a search and choose Move to another project. Sub-tasks, comments and files come along, and the old numbers keep leading to them. Everybody who can delete issues in a project can also move them out of it.
 - [Boards, backlogs and issues show what others change](docs/designs/b8-live-boards.md) within a few seconds, without a reload. They wait while you drag, type or have a dialog open.

@@ -13,7 +13,7 @@ beforeEach(() => {
   handle = createMockServer()
 })
 async function call(method: string, path: string, body?: unknown) {
-  const response = await handle(new Request(`http://localhost${path}`, { method, ...(/^\/rest\/(devinfo|deployments|builds)\//.test(path) && { headers: { Authorization: 'Bearer mock-development' } }), ...(body !== undefined && { body: body instanceof FormData || body instanceof Uint8Array ? body as BodyInit : JSON.stringify(body) }) }))
+  const response = await handle(new Request(`http://localhost${path}`, { method, ...(/^\/rest\/(devinfo|deployments|builds)\//.test(path) && { headers: { Authorization: 'Bearer mock-development' } }), ...(path.endsWith('/card') && { headers: { Authorization: 'Bearer mock-program' } }), ...(body !== undefined && { body: body instanceof FormData || body instanceof Uint8Array ? body as BodyInit : JSON.stringify(body) }) }))
   const text = await response.text()
   const isJson = response.headers.get('Content-Type') === 'application/json'
   return { status: response.status, body: text ? (isJson ? JSON.parse(text) : text) : undefined }
@@ -125,6 +125,10 @@ const examples: Record<OperationId, [path: string, body?: unknown]> = {
   validateUpdateWorkflows: ['/rest/api/3/workflows/update/validation', { payload: { workflows: [{ id: defaultFlow, version: { versionNumber: 1 }, ...simple }] } }],
   listWorkflowHistory: ['/rest/api/3/workflow/history/list', { workflowId: defaultFlow }],
   readWorkflowFromHistory: ['/rest/api/3/workflow/history', { workflowId: defaultFlow, version: 2 }],
+  getIssueCards: ['/rest/gidora/1/issue/DEMO-1/cards'],
+  getIssueCard: ['/rest/gidora/1/issue/DEMO-1/card'],
+  setIssueCard: ['/rest/gidora/1/issue/DEMO-1/card', { title: 'Invoice 4711', state: 'good', lines: [{ name: 'Amount', value: '120' }] }],
+  deleteIssueCard: ['/rest/gidora/1/issue/DEMO-1/card'],
   getIssueDevelopment: ['/rest/gidora/1/issue/DEMO-1/development'],
   storeDevelopmentInformation: ['/rest/devinfo/0.10/bulk', { repositories: [{ id: 'app', name: 'App', url: pipeline.url, updateSequenceId: 1 }] }],
   getRepository: ['/rest/devinfo/0.10/repository/app'],
@@ -850,6 +854,7 @@ describe('the contract', () => {
     if (id === 'getProjectIssueSecurityScheme') await call('PUT', ...examples.saveIssueSecurity)
     if (id === 'unarchiveIssues' || id === 'getArchivedIssues') await call('PUT', ...examples.archiveIssues)
     if (id === 'restore' || id === 'restoreProject') await call('DELETE', ...examples.deleteProject)
+    if (id === 'getIssueCard' || id === 'deleteIssueCard') await call('PUT', ...examples.setIssueCard)
     if (id === 'getRepository') await call('POST', ...examples.storeDevelopmentInformation)
     if (id === 'getBuildByKey') await call('POST', ...examples.submitBuilds)
     if (id === 'getDeploymentByKey' || id === 'getDeploymentGatingStatusByKey') await call('POST', ...examples.submitDeployments)

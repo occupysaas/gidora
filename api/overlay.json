@@ -18,6 +18,114 @@
     "SoftwareIssueBean"
   ],
   "schemas": {
+    "CardLine": {
+      "type": "object",
+      "required": [
+        "name",
+        "value"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "At most 100 characters."
+        },
+        "value": {
+          "type": "string",
+          "description": "At most 255 characters."
+        }
+      }
+    },
+    "CardDetails": {
+      "type": "object",
+      "required": [
+        "title"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "One line, at most 255 characters."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "good",
+            "inProgress",
+            "attention",
+            "problem"
+          ],
+          "description": "Gidora shows it with a translated word. Omit it for none."
+        },
+        "lines": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/components/schemas/CardLine"
+          }
+        },
+        "url": {
+          "type": "string",
+          "description": "Where the title leads: a complete HTTPS or HTTP address."
+        }
+      }
+    },
+    "IssueCard": {
+      "type": "object",
+      "required": [
+        "program",
+        "title",
+        "lines",
+        "updated"
+      ],
+      "properties": {
+        "program": {
+          "type": "string",
+          "description": "The name of the registered program."
+        },
+        "title": {
+          "type": "string",
+          "description": "One line, at most 255 characters."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "good",
+            "inProgress",
+            "attention",
+            "problem"
+          ],
+          "description": "Gidora shows it with a translated word. Omit it for none."
+        },
+        "lines": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/components/schemas/CardLine"
+          }
+        },
+        "url": {
+          "type": "string",
+          "description": "Where the title leads: a complete HTTPS or HTTP address."
+        },
+        "updated": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "IssueCards": {
+      "type": "object",
+      "required": [
+        "cards"
+      ],
+      "properties": {
+        "cards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/IssueCard"
+          }
+        }
+      }
+    },
     "DevelopmentItem": {
       "type": "object",
       "required": [
@@ -4713,6 +4821,122 @@
         },
         "x-source": "Gidora's own operation",
         "x-gidora-item": "A26"
+      }
+    },
+    "/rest/gidora/1/issue/{issueIdOrKey}/cards": {
+      "get": {
+        "operationId": "getIssueCards",
+        "parameters": [
+          {
+            "name": "issueIdOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueCards"
+                }
+              }
+            }
+          },
+          "401": {},
+          "404": {}
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "H7"
+      }
+    },
+    "/rest/gidora/1/issue/{issueIdOrKey}/card": {
+      "get": {
+        "operationId": "getIssueCard",
+        "parameters": [
+          {
+            "name": "issueIdOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueCard"
+                }
+              }
+            }
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "H7"
+      },
+      "put": {
+        "operationId": "setIssueCard",
+        "parameters": [
+          {
+            "name": "issueIdOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardDetails"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {},
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "409": {}
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "H7"
+      },
+      "delete": {
+        "operationId": "deleteIssueCard",
+        "parameters": [
+          {
+            "name": "issueIdOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "409": {}
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "H7"
       }
     },
     "/rest/gidora/1/server-settings": {

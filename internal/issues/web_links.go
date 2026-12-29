@@ -33,7 +33,8 @@ func (s *Service) WebLinkRoutes(mux *http.ServeMux) {
 	}
 }
 
-func webAddress(raw string) bool {
+// WebAddress tells whether raw is a complete address of a page that is safe to link.
+func WebAddress(raw string) bool {
 	if utf8.RuneCountInString(raw) > 2048 || strings.Contains(raw, "\\") || strings.IndexFunc(raw, unicode.IsSpace) >= 0 {
 		return false
 	}
@@ -81,7 +82,7 @@ func CheckWebLink(in *api.RemoteIssueLinkRequest) map[string]string {
 		errs["object.title"] = "Use 1 to 255 characters on one line."
 	}
 	check := func(key string, raw *string) {
-		if raw != nil && !webAddress(*raw) {
+		if raw != nil && !WebAddress(*raw) {
 			errs[key] = "Use an HTTP or HTTPS address of up to 2048 characters with a host and no credentials."
 		}
 	}
