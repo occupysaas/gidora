@@ -160,3 +160,18 @@ func TestProgramAccountWebhooks(t *testing.T) {
 	h.ada.want(200, "PUT", appPrograms+"/"+made.at("id").(string), strings.Replace(body, "Build server", "Builder", 1))
 	equal(t, "webhooks after a new name", hooks(), 1)
 }
+
+// A build server needs no person: its account sees the issue, and that is enough.
+func TestProgramAccountDevelopment(t *testing.T) {
+	s, ada, _, _, _ := newIssueSite(t)
+	ada.want(201, "POST", issuePath, newIssueBody("Built"))
+	made := ada.want(201, "POST", appPrograms, strings.Replace(ownProgram, "write:jira-work", "send:gidora-development", 1))
+	program := s.asProgram(s.ownToken(200, made.at("id").(string), made.at("secret").(string)))
+	builds := func() int { return len(ada.want(200, "GET", development, "").at("builds").([]any)) }
+	program.want(202, "POST", buildPath+"bulk", buildData)
+	equal(t, "builds before it is a member", builds(), 0)
+	ada.want(204, "PUT", "/rest/gidora/1/project/DEMO/member/"+made.at("accountId").(string), "")
+	program.want(202, "DELETE", buildPath+"pipelines/main/builds/2", "")
+	program.want(202, "POST", buildPath+"bulk", buildData)
+	equal(t, "builds", builds(), 1)
+}
