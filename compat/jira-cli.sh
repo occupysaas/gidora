@@ -173,7 +173,11 @@ link() {
 	issue "$key-1" '.fields.issuelinks | length == 1 and .[0].type.name == "Blocks" and .[0].outwardIssue.key == $other' --arg other "$key-2"
 	issue "$key-2" '.fields.issuelinks[0].inwardIssue.key == $other' --arg other "$key-1"
 }
-unlink_issues() { jira issue unlink "$key-1" "$key-2"; }
+unlink_issues() {
+	jira issue unlink "$key-1" "$key-2"
+	issue "$key-1" '(.fields.issuelinks // []) | length == 0'
+	issue "$key-2" '(.fields.issuelinks // []) | length == 0'
+}
 delete() {
 	jira issue delete "$key-2"
 	same "$(api GET "/rest/api/3/search/jql?jql=project=$key&fields=summary" | jq -r '.issues[].key')" "$key-1"
@@ -181,17 +185,54 @@ delete() {
 
 internal_comment() { jira issue comment add "$key-1" 'Only for us' --internal; }
 view_comment() { jira issue view "$key-1" --plain --comments 5 | tee /dev/stderr | grep -F 'I can repeat it'; }
-created_today() { same "$(keys --created today)" "$key-1"; }
+date_words() {
+	local word
+	for word in today week month year; do
+		same "$(keys --created "$word")" "$key-1"
+		same "$(keys --updated "$word")" "$key-1"
+	done
+}
+worklog() {
+	jira issue worklog add "$key-1" "1h 30m" --comment 'Paired with the team' --no-input
+	api GET "/rest/api/3/issue/$key-1/worklog" | jq -e '.total == 1 and .worklogs[0].timeSpentSeconds == 5400
+		and .worklogs[0].comment.content[0].content[0].text == "Paired with the team"'
+}
+watch() {
+	api DELETE "/rest/api/3/issue/$key-1/watchers?accountId=$account" >/dev/null
+	jira issue watch "$key-1" "$person"
+	api GET "/rest/api/3/issue/$key-1/watchers" | jq -e --arg me "$account" '.watchers | map(.accountId) | index($me) != null' >/dev/null
+}
+epic_key() { api GET "/rest/api/3/search/jql?fields=summary&jql=project=$key%20AND%20type=Epic" | jq -r '.issues[0].key'; }
 epics() {
 	jira epic create -n'Shop' -s'Shop' --no-input
-	same "$(keys --type Epic)" "$(api GET "/rest/api/3/search/jql?fields=summary&jql=project=$key%20AND%20type=Epic" | jq -r '.issues[].key')"
+	same "$(keys --type Epic)" "$(epic_key)"
 }
+epic_list() { same "$(jira epic list --table --plain --no-headers --columns key)" "$(epic_key)"; }
+epic_issues() {
+	local epic
+	epic=$(epic_key)
+	jira epic add "$epic" "$key-1"
+	issue "$key-1" '.fields.parent.key == $epic' --arg epic "$epic"
+	jira epic remove "$key-1"
+	issue "$key-1" '.fields.parent == null'
+}
+board_id() { api GET "/rest/agile/1.0/board?projectKeyOrId=$key" | jq .values[0].id; }
 sprints() {
 	local id
-	id=$(api GET "/rest/agile/1.0/board?projectKeyOrId=$key" | jq .values[0].id)
-	id=$(api POST /rest/agile/1.0/sprint "{\"name\":\"Week 1\",\"originBoardId\":$id}" | jq .id)
+	id=$(api POST /rest/agile/1.0/sprint "{\"name\":\"Week 1\",\"originBoardId\":$(board_id)}" | jq .id)
 	api POST "/rest/agile/1.0/sprint/$id" '{"state":"active","startDate":"2027-01-04T09:00:00.000Z","endDate":"2027-01-18T09:00:00.000Z"}'
 	jira sprint list --table --plain | grep 'Week 1'
+}
+active_sprint() { api GET "/rest/agile/1.0/board/$(board_id)/sprint?state=active" | jq -r '.values[0].id'; }
+sprint_add() {
+	jira sprint add "$(active_sprint)" "$key-1"
+	issue "$key-1" '.fields.sprint.name == "Week 1"'
+}
+sprint_close() {
+	local id
+	id=$(active_sprint)
+	jira sprint close "$id"
+	api GET "/rest/agile/1.0/sprint/$id" | jq -e '.state == "closed"'
 }
 
 check 'configure without questions' configure
@@ -209,11 +250,17 @@ check 'comment on an issue' comment
 check 'move an issue' move
 check 'comment while moving an issue' move_comment
 check 'link issues' link
-missing 'remove a link' 'nothing at this address' unlink_issues
+check 'remove a link' unlink_issues
 check 'delete an issue' delete
 missing 'internal comments are refused' properties: internal_comment
-missing 'comments when viewing an issue' '0 comments' view_comment
-missing 'filter by today, week, month or year' startOfDay created_today
+check 'comments when viewing an issue' view_comment
+check 'filter by today, week, month or year' date_words
+check 'add a worklog' worklog
+check 'watch an issue' watch
 check 'create an epic' epics
+check 'list epics' epic_list
+check 'add an issue to an epic, and remove it' epic_issues
 check 'list sprints' sprints
+check 'add an issue to a sprint' sprint_add
+check 'close a sprint' sprint_close
 exit $failed

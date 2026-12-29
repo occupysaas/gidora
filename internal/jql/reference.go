@@ -20,6 +20,8 @@ var Reserved = append(slices.Clone(syntax), "EMPTY", "NULL")
 
 var sprintFunctions = []string{"openSprints", "closedSprints", "futureSprints"}
 
+var startFunctions = []string{"startOfDay", "startOfWeek", "startOfMonth", "startOfYear"}
+
 // versionFunctions say whether a function stands for a list, and then can do without
 // a project.
 var versionFunctions = []struct {
@@ -139,6 +141,9 @@ func (c Catalog) Functions() []Function {
 		out = append(out, Function{"membersOf", true, "assignee"})
 	}
 	out = append(out, Function{"linkedIssues", true, "key"})
+	for _, name := range startFunctions {
+		out = append(out, Function{name, false, "created"})
+	}
 	for _, name := range sprintFunctions {
 		out = append(out, Function{name, true, "sprint"})
 	}

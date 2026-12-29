@@ -39,6 +39,8 @@ type Service struct {
 	Projects *projects.Service
 	// Deleting tells webhooks about an issue before it is gone. It can be nil.
 	Deleting func(r *http.Request, tx pgx.Tx, u auth.User, issueID int64) error
+	// Comments returns the "comment" field of these issues for viewer. It can be nil.
+	Comments func(r *http.Request, db metadata.Querier, viewer auth.User, issueIDs []int64) (map[int64]map[string]any, error)
 }
 
 // Routes adds the issue operations.
@@ -309,6 +311,7 @@ func (s *Service) Read(r *http.Request, db metadata.Querier, viewer auth.User, i
 }
 
 func (s *Service) writeFrom(r *http.Request, db metadata.Querier, viewer auth.User, found []issue, wanted fieldFilter) ([]map[string]any, error) {
+	origin := s.Auth.Origin(r)
 	ids := map[string]bool{}
 	for _, i := range found {
 		ids[i.reporter] = true
@@ -316,13 +319,16 @@ func (s *Service) writeFrom(r *http.Request, db metadata.Querier, viewer auth.Us
 			ids[*i.assignee] = true
 		}
 	}
+	var comments map[int64]map[string]any
+	if wanted.has("comment") {
+		var err error
+		if comments, err = s.commentFields(r, db, viewer, found); err != nil {
+			return nil, err
+		}
+	}
 	files := map[int64][]Attachment{}
 	if wanted.has("attachment") {
-		on := make([]int64, len(found))
-		for n, i := range found {
-			on[n] = i.id
-		}
-		all, err := Attachments(r.Context(), db, viewer, "AND a.issue_id = ANY($2) ORDER BY a.id", on)
+		all, err := Attachments(r.Context(), db, viewer, "AND a.issue_id = ANY($2) ORDER BY a.id", idsOf(found))
 		if err != nil {
 			return nil, err
 		}
@@ -333,12 +339,8 @@ func (s *Service) writeFrom(r *http.Request, db metadata.Querier, viewer auth.Us
 	}
 	var linked []link
 	if wanted.has("issuelinks") {
-		on := make([]int64, len(found))
-		for n, i := range found {
-			on[n] = i.id
-		}
 		var err error
-		if linked, err = links(r.Context(), db, viewer, "l.source_id = ANY($1) OR l.destination_id = ANY($1)", on); err != nil {
+		if linked, err = links(r.Context(), db, viewer, "l.source_id = ANY($1) OR l.destination_id = ANY($1)", idsOf(found)); err != nil {
 			return nil, err
 		}
 	}
@@ -384,7 +386,6 @@ func (s *Service) writeFrom(r *http.Request, db metadata.Querier, viewer auth.Us
 			return nil, err
 		}
 	}
-	origin := s.Auth.Origin(r)
 	person := func(id string) *api.User {
 		user := people[id].API(origin, viewer)
 		return &user
@@ -421,6 +422,7 @@ func (s *Service) writeFrom(r *http.Request, db metadata.Querier, viewer auth.Us
 			}
 		}
 		fields.Set("watches", i.watchSummary(origin, viewer))
+		fields.Set("comment", comments[i.id])
 		attached := []map[string]any{}
 		for _, a := range files[i.id] {
 			attached = append(attached, a.API(origin, person(a.Author)))

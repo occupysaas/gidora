@@ -473,6 +473,9 @@ func (b *builder) value(field jql.Field, v jql.Value) (any, error) {
 }
 
 func dateValue(now time.Time, v jql.Value) (time.Time, bool) {
+	if v.Kind == jql.StartOf {
+		return startDate(now, v.Text)
+	}
 	if v.Kind == jql.Date {
 		layout := time.DateOnly
 		if strings.Contains(v.Text, " ") {
@@ -486,4 +489,20 @@ func dateValue(now time.Time, v jql.Value) (time.Time, bool) {
 	unit := map[byte]time.Duration{'w': 7 * 24 * time.Hour, 'd': 24 * time.Hour, 'h': time.Hour, 'm': time.Minute}[v.Text[last]]
 	delta := time.Duration(n) * unit
 	return now.Add(delta), err == nil && int64(delta/unit) == n
+}
+
+// startDate reads startOfDay() and its siblings in UTC. A week starts on Monday.
+func startDate(now time.Time, name string) (time.Time, bool) {
+	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	switch name {
+	case "startOfDay()":
+		return day, true
+	case "startOfWeek()":
+		return day.AddDate(0, 0, -((int(day.Weekday()) + 6) % 7)), true
+	case "startOfMonth()":
+		return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC), true
+	case "startOfYear()":
+		return time.Date(now.Year(), time.January, 1, 0, 0, 0, 0, time.UTC), true
+	}
+	return time.Time{}, false
 }
