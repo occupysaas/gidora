@@ -26,6 +26,7 @@ jobs:
       browser: ${{ steps.pick.outputs.browser }}
       clients: ${{ steps.pick.outputs.clients }}
       provider: ${{ steps.pick.outputs.provider }}
+      scim: ${{ steps.pick.outputs.scim }}
       image: ${{ steps.pick.outputs.image }}
       upgrade: ${{ steps.pick.outputs.upgrade }}
     env:
@@ -43,7 +44,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             ./scripts/ci-changes.sh "$BASE" "$HEAD"
           else
-            printf 'go=true\nweb=true\nbrowser=true\nclients=true\nprovider=true\nimage=true\nupgrade=true\n'
+            printf 'go=true\nweb=true\nbrowser=true\nclients=true\nprovider=true\nscim=true\nimage=true\nupgrade=true\n'
           fi | tee -a "$GITHUB_OUTPUT"
 
   # Compares what the pull request adds with GitHub's list of known problems. Old
@@ -279,6 +280,34 @@ jobs:
       - name: Sign in through zeroauthy
         run: ./compat/zeroauthy.sh
 
+  scim:
+    needs: changes
+    if: needs.changes.outputs.scim == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      postgres: *postgres
+    env:
+      GIDORA_DATABASE_URL: postgres://postgres:ci-only@localhost:5432/postgres
+      AUTHENTIK_POSTGRESQL__HOST: localhost
+      AUTHENTIK_POSTGRESQL__PORT: 5432
+      AUTHENTIK_POSTGRESQL__USER: postgres
+      AUTHENTIK_POSTGRESQL__PASSWORD: ci-only
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go build -o gidora ./cmd/gidora
+      - run: psql "$GIDORA_DATABASE_URL" -c 'CREATE DATABASE authentik'
+      - name: Let authentik manage people and groups
+        run: ./compat/authentik.sh
+
   image:
     needs: changes
     if: needs.changes.outputs.image == 'true'
@@ -315,7 +344,7 @@ jobs:
         run: ./scripts/smoke-upgrade.sh "$FROM"
 
   gate:
-    needs: [changes, dependencies, go, server, web, browser, clients, provider, image, upgrade]
+    needs: [changes, dependencies, go, server, web, browser, clients, provider, scim, image, upgrade]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 15
