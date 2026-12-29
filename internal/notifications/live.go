@@ -23,8 +23,8 @@ const (
 	spread = 5 * time.Second
 )
 
-// Live tells the pages that are open when something changed for their account.
-// It never says what: they read that themselves, with the usual checks.
+// Live tells the pages that are open when something changed for their account,
+// and which issues did. Those they read themselves, with the usual checks.
 type Live struct {
 	DB *pgxpool.Pool
 	// PerAccount and Total limit the open streams. With 0 they are 10 and 5000.
@@ -33,20 +33,35 @@ type Live struct {
 	mu        sync.Mutex
 	listening bool
 	ended     chan struct{} // closed when Run ends, nil before it listens
-	// Each stream has room for one event. More wouldn't say more.
-	streams map[string]map[chan struct{}]bool
-	total   int
+	streams   map[string]map[*stream]bool
+	total     int
+	// What the database said since the last round, and that it did.
+	changed map[audience]changes
+	wake    chan struct{}
+}
+
+// stream is one open connection. Its channels have room for one event. More
+// wouldn't say more.
+type stream struct {
+	news, change chan struct{}
+	// What to send with the next change. Live.mu guards both.
+	changes  changes
+	anything bool
 }
 
 // Run passes on news from the database until ctx ends. Then it ends all
 // streams, so that they don't keep the server from stopping.
 func (l *Live) Run(ctx context.Context) {
 	ended := make(chan struct{})
+	l.wake = make(chan struct{}, 1)
+	var passing sync.WaitGroup
+	passing.Go(func() { l.passOn(ctx) })
 	defer func() {
 		l.mu.Lock()
 		l.listening = false
 		l.mu.Unlock()
 		close(ended)
+		passing.Wait()
 	}()
 	wait := time.Second
 	for {
@@ -80,27 +95,32 @@ func (l *Live) listen(ctx context.Context, ended chan struct{}) error {
 		defer cancel()
 		_ = conn.Close(closing)
 	}()
-	if _, err := conn.Exec(ctx, "LISTEN gidora_news"); err != nil {
-		return err
+	for _, channel := range []string{"gidora_changes", "gidora_news"} {
+		if _, err := conn.Exec(ctx, "LISTEN "+channel); err != nil {
+			return err
+		}
 	}
 	l.mu.Lock()
 	l.listening, l.ended = true, ended
 	// What happened in the meantime went unheard.
 	for _, streams := range l.streams {
-		for news := range streams {
-			time.AfterFunc(rand.N(spread), func() { tell(news) })
+		for s := range streams {
+			time.AfterFunc(rand.N(spread), func() { tell(s.news) })
 		}
 	}
+	l.tellAnything()
 	l.mu.Unlock()
 	for {
 		waiting, cancel := context.WithTimeout(ctx, time.Minute)
 		n, err := conn.WaitForNotification(waiting)
 		cancel()
 		switch {
+		case err == nil && n.Channel == "gidora_changes":
+			l.heard(n.Payload)
 		case err == nil:
 			l.mu.Lock()
-			for news := range l.streams[n.Payload] {
-				tell(news)
+			for s := range l.streams[n.Payload] {
+				tell(s.news)
 			}
 			l.mu.Unlock()
 		case ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded):
@@ -125,7 +145,7 @@ func tell(news chan struct{}) {
 }
 
 // join adds a stream, unless there are too many.
-func (l *Live) join(account string) (news, ended chan struct{}, err error) {
+func (l *Live) join(account string) (s *stream, ended chan struct{}, err error) {
 	perAccount, total := l.PerAccount, l.Total
 	if perAccount == 0 {
 		perAccount = 10
@@ -142,21 +162,21 @@ func (l *Live) join(account string) (news, ended chan struct{}, err error) {
 		return nil, nil, httpapi.Fail(http.StatusTooManyRequests, "This account has too many open streams. Ask for the notifications from time to time.")
 	}
 	if l.streams == nil {
-		l.streams = map[string]map[chan struct{}]bool{}
+		l.streams = map[string]map[*stream]bool{}
 	}
 	if l.streams[account] == nil {
-		l.streams[account] = map[chan struct{}]bool{}
+		l.streams[account] = map[*stream]bool{}
 	}
-	news = make(chan struct{}, 1)
-	l.streams[account][news] = true
+	s = &stream{news: make(chan struct{}, 1), change: make(chan struct{}, 1)}
+	l.streams[account][s] = true
 	l.total++
-	return news, l.ended, nil
+	return s, l.ended, nil
 }
 
-func (l *Live) leave(account string, news chan struct{}) {
+func (l *Live) leave(account string, s *stream) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	delete(l.streams[account], news)
+	delete(l.streams[account], s)
 	if len(l.streams[account]) == 0 {
 		delete(l.streams, account)
 	}
@@ -164,25 +184,25 @@ func (l *Live) leave(account string, news chan struct{}) {
 }
 
 func (l *Live) stream(w http.ResponseWriter, r *http.Request, u auth.User, session auth.Session) error {
-	news, ended, err := l.join(u.AccountID)
+	s, ended, err := l.join(u.AccountID)
 	if err != nil {
 		w.Header().Set("Retry-After", "300")
 		return err
 	}
-	defer l.leave(u.AccountID, news)
+	defer l.leave(u.AccountID, s)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store, no-transform")
 
 	out := http.NewResponseController(w)
 	// The connection may be used for another request.
 	defer func() { _ = out.SetWriteDeadline(time.Time{}) }()
-	send := func(event string) bool {
+	send := func(event, data string) bool {
 		_ = out.SetWriteDeadline(time.Now().Add(writeTimeout))
-		_, err := w.Write([]byte("event: " + event + "\ndata: 1\n\n"))
+		_, err := w.Write([]byte("event: " + event + "\ndata: " + data + "\n\n"))
 		return err == nil && out.Flush() == nil
 	}
 	// The page may have read before this stream began.
-	if !send("news") {
+	if !send("news", "1") {
 		return nil
 	}
 	beat := time.NewTicker(beatPause)
@@ -194,12 +214,19 @@ func (l *Live) stream(w http.ResponseWriter, r *http.Request, u auth.User, sessi
 			return nil
 		case <-ended:
 			return nil
-		case <-news:
+		case <-s.change:
+			// These can be many, so they don't ask about the session. It was
+			// asked who sees them, and the end of a session is news.
+			if data := l.take(s); data != "" && !send("changed", data) {
+				return nil
+			}
+			continue
+		case <-s.news:
 			event = "news"
 		case <-beat.C:
 		}
 		// If the database can't say, the page connects again later.
-		if ok, err := session.Lasts(); err != nil || !ok || !send(event) {
+		if ok, err := session.Lasts(); err != nil || !ok || !send(event, "1") {
 			return nil
 		}
 		if event == "beat" {

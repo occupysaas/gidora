@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- [Boards, backlogs and issues show what others change](docs/designs/b8-live-boards.md) within a few seconds, without a reload. They wait while you drag, type or have a dialog open.
 - [Forgot your password?](docs/designs/l9-forgotten-password.md) on the sign-in page sends a link to set a new one, if [email](docs/email.md) is set up.
 - [A picture stands beside people's names](docs/designs/a27-peoples-pictures.md): the first letter, or the drawing that they chose in Account.
 - The dialogs of projects, issue types and priorities list all uploaded pictures and can delete them. Each can have 20.

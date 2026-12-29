@@ -33,6 +33,8 @@ export function readIssue(body: string): Schemas['IssueBean'] {
 export function useIssue(key: () => string) {
   const status = ref<'loading' | 'ready' | 'missing' | 'failed'>('loading')
   const id = ref('')
+  /** Its ID, which stays when the key changes. */
+  const number = ref('')
   const screen = ref<PageField[]>([])
   const inBacklog = ref(false)
   /** Whether the board or the backlog page can show it. */
@@ -41,16 +43,19 @@ export function useIssue(key: () => string) {
   const fields = ref<Fields>({})
   let latest = 0
 
-  /** Fetches the issue. Returns false if that didn't work. */
-  async function refresh(): Promise<boolean> {
+  /** Fetches the issue. Returns false if that didn't work, or if `held` says afterwards
+   * that the page has to stay as it is. */
+  async function refresh(held?: () => boolean): Promise<boolean> {
     const mine = ++latest
     let result: typeof status.value = 'failed'
     try {
       const { data: body, response } = await api.GET(PATH, { parseAs: 'text', params: { path: { issueIdOrKey: key() } } })
       if (mine !== latest) return true // a newer request answers instead
+      if (held?.()) return false
       const data = body ? readIssue(body) : undefined
       if (data?.fields) {
         id.value = data.key ?? key()
+        number.value = data.id ?? ''
         fields.value = data.fields
         screen.value = (data.properties?.screen as PageField[] | undefined) ?? []
         inBacklog.value = data.properties?.inBacklog === true
@@ -100,5 +105,5 @@ export function useIssue(key: () => string) {
     return true
   }
 
-  return { status, id, fields, screen, inBacklog, hasPlace, archive, load, refresh, save, saveStatus }
+  return { status, id, number, fields, screen, inBacklog, hasPlace, archive, load, refresh, save, saveStatus }
 }

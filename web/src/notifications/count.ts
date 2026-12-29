@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref, watch } from 'vue'
 import { api } from '../api/client'
+import { announce } from '../app/changes'
 import { useSessionStore } from '../stores/session'
 import { hearNews } from './live'
 
@@ -76,7 +77,7 @@ export const useNotificationCount = defineStore('notificationCount', () => {
       if (live === now) return
       live = now
       if (timer) wait()
-    }) : () => {}
+    }, announce) : () => {}
     void refresh()
   }, { immediate: true })
   document.addEventListener('visibilitychange', visibility)

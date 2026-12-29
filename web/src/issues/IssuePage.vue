@@ -8,6 +8,7 @@ import ArchiveNotice from '../archive/ArchiveNotice.vue'
 import { archiveIssue } from '../archive/archive'
 import { usePermissions } from '../projects/permissions'
 import { catchFocus, pageHeading } from '../app/focus'
+import { useChanges, useParts } from '../app/changes'
 import { useUnsavedInside } from '../app/unsaved'
 import { useDates } from '../app/dates'
 import { pageTitle } from '../app/title'
@@ -71,7 +72,7 @@ const router = useRouter()
 const wanted = computed(() => props.ticket ?? String(route.params.key))
 const unsaved = useUnsavedInside()
 watch(unsaved, (now) => (dirty.value = now))
-const { status, id, fields, screen, inBacklog, hasPlace, archive, load, refresh, save: saveFields, saveStatus } = useIssue(() => wanted.value)
+const { status, id, number, fields, screen, inBacklog, hasPlace, archive, load, refresh, save: saveFields, saveStatus } = useIssue(() => wanted.value)
 const { can, failed, missing, loadPermissions } = usePermissions('issueKey', () => status.value === 'ready' ? id.value : undefined)
 provide(picturesKey, { issue: () => id.value, files: () => fields.value.attachment ?? [], canAdd: () => can('CREATE_ATTACHMENTS'), changed: refresh })
 watch(missing, (gone) => {
@@ -81,6 +82,27 @@ watch(missing, (gone) => {
 watch([() => [fields.value.assignee?.accountId, fields.value.reporter?.accountId, archive.value?.at].join(), id, status], ([people, key, now], [before, oldKey, old]) => {
   if (now === 'ready' && old === now && key === oldKey && people !== before) void loadPermissions()
 })
+// What others change. While something is typed or chosen here, the page stays as it is.
+const article = useTemplateRef<HTMLElement>('article')
+const readParts = useParts()
+// Closed dialogs have forms too.
+const held = () => unsaved.value || editingAll.value || archiving.value || [...article.value?.querySelectorAll('form') ?? []].some((form) => form.checkVisibility())
+  || document.querySelectorAll('dialog[open]').length > (props.ticket ? 1 : 0)
+const related = computed(() => new Set([number.value, fields.value.parent?.id, ...(fields.value.subtasks ?? []).map((s) => s.id),
+  ...(fields.value.issuelinks ?? []).map((l) => (l.inwardIssue ?? l.outwardIssue)?.id)]))
+useChanges(
+  ({ project, issues }) => project === fields.value.project?.id && (!issues || level.value === levels.epic) || !!issues?.some((i) => related.value.has(i)),
+  () => status.value !== 'ready' || held(),
+  async () => {
+    if (!await refresh(held)) {
+      if (status.value === 'missing') return true
+      if (held()) return false
+      throw new Error()
+    }
+    await readParts()
+    return true
+  },
+)
 // The page that lists the issue. With sprints, a finished one may have none.
 const listed = computed(() => {
   if (fields.value.sprint?.state === 'future') return { path: '/backlog', text: 'sprint.planned' }
@@ -267,7 +289,7 @@ const saveAssignee = () => store({ assignee: draft.value.assignee ? { accountId:
     <EmptyState v-else :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
   </template>
 
-  <article v-else :key="id" class="issue-layout">
+  <article v-else ref="article" :key="id" class="issue-layout">
     <div class="issue-main min-w-0">
       <div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         <p v-if="!ticket" class="min-w-0 grow font-bold text-muted"><bdi>{{ id }}</bdi></p>

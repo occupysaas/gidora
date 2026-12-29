@@ -130,8 +130,9 @@ English, German, French, Brazilian Portuguese and Hebrew are always complete. Th
   Only boards created from saved filters since this change know their source. With [more than 1,000 issues](designs/p13-large-projects.md) a board
   shows the first 100 of each column and more on demand. "Bottom" is then only offered
   when a column is loaded to its end. For people who can't change the order, a card that they
-  move may appear in another place of the new column until they reload.
-  Changes by other people appear after reloading.
+  move may appear in another place of the new column for some seconds.
+- [Changes by other people](designs/b8-live-boards.md) appear by themselves on boards, backlogs and issues, but not
+  in search, dashboards and reports.
 - [Pictures in texts](designs/w5-pictures.md) can't be resized or aligned, and captions
   aren't shown. A new issue can only get them after it is created. Everyone who can see
   the issue finds them among its files, also those from a limited comment or from a text

@@ -33,7 +33,7 @@ const lists = useTemplateRef<HTMLElement>('lists')
 const sections = computed(() => props.backlog && props.sprints)
 const active = ref(props.columns[0]!.id)
 const moveDialog = useTemplateRef('moveDialog')
-const { cards, append, submit: enqueue, choices, message, error } = useMoves(
+const { cards, append, replace, submit: enqueue, choices, moving, steps, message, error } = useMoves(
   props.issues, props.boardId, props.backlog, props.sprints, focus,
   (key, fields, move) => moveDialog.value!.show(key, fields, move),
   () => emit('refresh'), () => emit('changed'), props.fits,
@@ -83,6 +83,23 @@ watch(() => props.issues, (page) => {
   const first = added[0]
   if (first) void focusCard(first)
 })
+
+/** Shows what others changed. What has the focus keeps it, or its place does. */
+async function renew(all: Card[]) {
+  const at = document.activeElement
+  const inside = at instanceof HTMLElement && at !== board.value && !!board.value?.contains(at)
+  const card = at?.closest<HTMLElement>('[data-card]')?.dataset.card
+  replace(all)
+  came.value = {}
+  arrived(all)
+  estimated.value = {}
+  await nextTick()
+  if (!inside || document.activeElement === at) return
+  // Moving an element takes the focus from it.
+  if (at.isConnected && at.checkVisibility()) return at.focus({ preventScroll: true })
+  const again = card && board.value?.querySelector<HTMLElement>(`[data-card="${CSS.escape(card)}"] a`)
+  ;(again || board.value)?.focus({ preventScroll: true })
+}
 
 async function focusCard(card?: Card) {
   await nextTick()
@@ -174,6 +191,8 @@ async function apply() {
 
 // Dropping only says which column. Ask if several of its statuses are possible.
 const asking = ref(false)
+/** Drops whose statuses are being asked for. */
+const paused = ref(0)
 const waiting = shallowRef<Move>()
 const possible = shallowRef<Status[]>([])
 const answer = ref('')
@@ -185,7 +204,8 @@ async function dropped(move: Move) {
     error.value = t('board.failed', { key: card.key, reason: t('board.noStatus') })
     return
   }
-  const found = await choices(card, move.column.statuses)
+  paused.value++
+  const found = await choices(card, move.column.statuses).finally(() => paused.value--)
   if (found.length === 1) return submit({ ...move, status: found[0] })
   if (!found.length || open.value || asking.value) return
   waiting.value = move
@@ -203,6 +223,7 @@ async function answered() {
 const estimated = ref<Record<string, number | null>>({})
 const points = (card: Card) => props.estimate && (card.id! in estimated.value ? estimated.value[card.id!] : estimateOf(card, props.estimate))
 const estimating = ref(false)
+let estimatesSaved = 0
 const toEstimate = shallowRef<{ id: string; key: string; value?: number | null }>()
 function askEstimate(card: Card) {
   toEstimate.value = { id: card.id!, key: card.key!, value: points(card) }
@@ -210,6 +231,7 @@ function askEstimate(card: Card) {
 }
 function saveEstimate(issue: { id: string; key: string }, value: number | null) {
   estimated.value[issue.id] = value
+  estimatesSaved++
   error.value = ''
   message.value = t('estimate.changed', { key: issue.key })
   emit('changed')
@@ -222,6 +244,14 @@ function openTicket(event: MouseEvent, card: Card) {
 }
 
 const { press, dragging, drop, before, start, track, finish, cancel, click, touch, menu } = useDrag(cards, groups, lists, dropped)
+
+defineExpose({
+  renew,
+  /** Whether someone is in the middle of something here. */
+  busy: () => moving() || !!press.value || open.value || asking.value || estimating.value || !!choosing.value || paused.value > 0,
+  /** Changes whenever something was done here. */
+  steps: () => steps() + estimatesSaved,
+})
 </script>
 
 <template>

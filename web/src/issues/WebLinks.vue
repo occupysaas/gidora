@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
+import { usePart } from '../app/changes'
 import { catchFocus, focusError } from '../app/focus'
 import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
@@ -37,6 +38,13 @@ async function load() {
   }
   links.value = undefined
 }
+
+usePart(async () => {
+  const before = links.value
+  if (!before) return
+  const { data } = await api.GET(path, { params }).catch(() => ({ data: undefined }))
+  if (Array.isArray(data) && data.every((l) => l.object && l.id != null) && links.value === before && !open.value) links.value = data
+})
 
 const open = ref(false)
 const removing = ref(false)
