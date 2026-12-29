@@ -92,10 +92,29 @@ The person, or the program's own account, must still have permission for each op
 | manage:jira-configuration | Manage configuration, permissions and project creation or deletion |
 | manage:jira-webhook | Manage webhooks, including delivery to other sites |
 | send:gidora-development | [Send commits, builds and deployments](development.md), and read or delete what this program sent |
+| send:gidora-cards | [Show a card](#show-a-card-on-an-issue) on issues, and change or remove it |
 | offline_access | Renew access without another browser visit |
 
 See the [operation table](../internal/auth/oauth_scopes.go) for exact
 requirements. A closed operation cannot use a program's delegated identity.
+
+## Show a card on an issue
+
+A program can show one small card on an issue, for example whether an invoice is paid. It needs `send:gidora-cards`, and its
+account must see the issue. Everyone who sees the issue sees the card, so send only what all of them may read.
+
+```sh
+curl -X PUT "$site/rest/gidora/1/issue/DEMO-1/card" -H "Authorization: Bearer $token" \
+  -H 'Content-Type: application/json' -d '{
+    "title": "Invoice 4711", "state": "attention", "url": "https://books.example.org/4711",
+    "lines": [{"name": "Amount", "value": "120 €"}, {"name": "Due", "value": "31 December"}]
+  }'
+```
+
+Only `title` is required. `state` is `good`, `inProgress`, `attention` or `problem`. There can be ten lines. All of it is plain
+text. Sending again replaces the card, `GET` returns it and `DELETE` removes it. The card doesn't change
+the issue's history or update time, and nobody is notified. It stays while the program is turned off, and goes when the program
+is deleted.
 
 ## Program webhooks
 

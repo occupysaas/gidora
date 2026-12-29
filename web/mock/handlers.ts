@@ -54,6 +54,7 @@ import { forgetProject, keyTaken, purge, trash, trashHandlers } from './trash.ts
 import { fileHandlers, room } from './files.ts'
 import { checkPictures } from './pictures.ts'
 import { automationHandlers } from './automation.ts'
+import { cardHandlers } from './cards.ts'
 import { developmentHandlers } from './development.ts'
 import { programHandlers } from './oauth.ts'
 import { webhookHandlers } from './webhooks.ts'
@@ -629,6 +630,7 @@ export const handlers: Handlers = {
   ...notificationHandlers,
   ...programHandlers,
   ...developmentHandlers(findIssue),
+  ...cardHandlers(findIssue),
   ...webhookHandlers,
   ...automationHandlers(record),
   ...workflowSchemeHandlers(findProject, record),

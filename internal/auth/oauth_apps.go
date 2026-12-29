@@ -17,7 +17,7 @@ import (
 
 const oauthPath = "/rest/gidora/1/oauth/"
 
-var scopes = []string{"read:jira-work", "write:jira-work", "read:jira-user", "manage:jira-project", "manage:jira-configuration", "manage:jira-webhook", "send:gidora-development", "offline_access"}
+var scopes = []string{"read:jira-work", "write:jira-work", "read:jira-user", "manage:jira-project", "manage:jira-configuration", "manage:jira-webhook", "send:gidora-development", "send:gidora-cards", "offline_access"}
 var missingProgram = httpapi.Fail(404, "Program not found.")
 
 func (s *Service) OAuthRoutes(mux *http.ServeMux) {
@@ -270,6 +270,10 @@ func (s *Service) saveProgram(w http.ResponseWriter, r *http.Request, u User) er
 				if done.RowsAffected() < 200 {
 					break
 				}
+			}
+			// By itself, so that open pages hear of it.
+			if _, err := tx.Exec(ctx, "DELETE FROM program_cards WHERE client=$1", id); err != nil {
+				return err
 			}
 			row = tx.QueryRow(ctx, "DELETE FROM oauth_apps WHERE id=$1 RETURNING "+programColumns, id)
 		default:

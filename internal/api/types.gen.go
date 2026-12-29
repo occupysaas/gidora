@@ -418,6 +418,30 @@ func (e BulkOperationProgressStatus) Valid() bool {
 	}
 }
 
+// Defines values for CardDetailsState.
+const (
+	CardDetailsStateAttention  CardDetailsState = "attention"
+	CardDetailsStateGood       CardDetailsState = "good"
+	CardDetailsStateInProgress CardDetailsState = "inProgress"
+	CardDetailsStateProblem    CardDetailsState = "problem"
+)
+
+// Valid indicates whether the value is a known member of the CardDetailsState enum.
+func (e CardDetailsState) Valid() bool {
+	switch e {
+	case CardDetailsStateAttention:
+		return true
+	case CardDetailsStateGood:
+		return true
+	case CardDetailsStateInProgress:
+		return true
+	case CardDetailsStateProblem:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CategoryCountsCategory.
 const (
 	CategoryCountsCategoryDone          CategoryCountsCategory = "done"
@@ -1405,6 +1429,30 @@ func (e IssueBulkEditFieldMultiSelectFieldOptions) Valid() bool {
 	case IssueBulkEditFieldMultiSelectFieldOptionsREMOVEALL:
 		return true
 	case IssueBulkEditFieldMultiSelectFieldOptionsREPLACE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueCardState.
+const (
+	IssueCardStateAttention  IssueCardState = "attention"
+	IssueCardStateGood       IssueCardState = "good"
+	IssueCardStateInProgress IssueCardState = "inProgress"
+	IssueCardStateProblem    IssueCardState = "problem"
+)
+
+// Valid indicates whether the value is a known member of the IssueCardState enum.
+func (e IssueCardState) Valid() bool {
+	switch e {
+	case IssueCardStateAttention:
+		return true
+	case IssueCardStateGood:
+		return true
+	case IssueCardStateInProgress:
+		return true
+	case IssueCardStateProblem:
 		return true
 	default:
 		return false
@@ -7444,6 +7492,32 @@ type BulkWorklogKeyResponseBean struct {
 	Worklogs *[]WorklogKeyResult `json:"worklogs,omitempty"`
 }
 
+// CardDetails defines model for CardDetails.
+type CardDetails struct {
+	Lines *[]CardLine `json:"lines,omitempty"`
+
+	// State Gidora shows it with a translated word. Omit it for none.
+	State *CardDetailsState `json:"state,omitempty"`
+
+	// Title One line, at most 255 characters.
+	Title string `json:"title"`
+
+	// Url Where the title leads: a complete HTTPS or HTTP address.
+	Url *string `json:"url,omitempty"`
+}
+
+// CardDetailsState Gidora shows it with a translated word. Omit it for none.
+type CardDetailsState string
+
+// CardLine defines model for CardLine.
+type CardLine struct {
+	// Name At most 100 characters.
+	Name string `json:"name"`
+
+	// Value At most 255 characters.
+	Value string `json:"value"`
+}
+
 // CategoryCounts defines model for CategoryCounts.
 type CategoryCounts struct {
 	Category CategoryCountsCategory `json:"category"`
@@ -8900,6 +8974,33 @@ type IssueBulkTransitionPayload struct {
 // IssueBulkWatchOrUnwatchPayload defines model for IssueBulkWatchOrUnwatchPayload.
 type IssueBulkWatchOrUnwatchPayload struct {
 	SelectedIssueIdsOrKeys *[]string `json:"selectedIssueIdsOrKeys,omitempty"`
+}
+
+// IssueCard defines model for IssueCard.
+type IssueCard struct {
+	Lines []CardLine `json:"lines"`
+
+	// Program The name of the registered program.
+	Program   string `json:"program"`
+	ProgramId string `json:"programId"`
+
+	// State Gidora shows it with a translated word. Omit it for none.
+	State *IssueCardState `json:"state,omitempty"`
+
+	// Title One line, at most 255 characters.
+	Title   string    `json:"title"`
+	Updated time.Time `json:"updated"`
+
+	// Url Where the title leads: a complete HTTPS or HTTP address.
+	Url *string `json:"url,omitempty"`
+}
+
+// IssueCardState Gidora shows it with a translated word. Omit it for none.
+type IssueCardState string
+
+// IssueCards defines model for IssueCards.
+type IssueCards struct {
+	Cards []IssueCard `json:"cards"`
 }
 
 // IssueChangeLog defines model for IssueChangeLog.
@@ -17600,6 +17701,9 @@ type RenameGroupJSONRequestBody = GroupChange
 
 // CountIssuesByFieldJSONRequestBody defines body for CountIssuesByField for application/json ContentType.
 type CountIssuesByFieldJSONRequestBody = IssueCountsRequest
+
+// SetIssueCardJSONRequestBody defines body for SetIssueCard for application/json ContentType.
+type SetIssueCardJSONRequestBody = CardDetails
 
 // ChangeJiraRunJSONRequestBody defines body for ChangeJiraRun for application/json ContentType.
 type ChangeJiraRunJSONRequestBody = JiraAction

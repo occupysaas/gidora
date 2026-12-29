@@ -20,6 +20,7 @@ import (
 	"github.com/occupysaas/gidora/internal/automation"
 	"github.com/occupysaas/gidora/internal/avatars"
 	"github.com/occupysaas/gidora/internal/boards"
+	"github.com/occupysaas/gidora/internal/cards"
 	"github.com/occupysaas/gidora/internal/comments"
 	"github.com/occupysaas/gidora/internal/components"
 	"github.com/occupysaas/gidora/internal/dashboards"
@@ -117,6 +118,7 @@ func New(c Config) (http.Handler, error) {
 	accounts.Routes(mux)
 	accounts.OAuthRoutes(mux)
 	devinfo.Routes(mux, accounts)
+	cards.Routes(mux, accounts)
 	administration(mux, accounts, c.FileLimit > 0)
 	workflows.Routes(mux, accounts)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {

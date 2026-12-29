@@ -52,7 +52,7 @@ func TestAdministrativeWrites(t *testing.T) {
 		"projects/details":        "createProjectCategory updateProjectCategory removeProjectCategory",
 	}
 	exceptions := map[string]string{
-		"program data":                        "storeDevelopmentInformation submitDeployments submitBuilds deleteEntity deleteDeploymentByKey deleteBuildByKey",
+		"program data":                        "storeDevelopmentInformation submitDeployments submitBuilds deleteEntity deleteDeploymentByKey deleteBuildByKey setIssueCard deleteIssueCard",
 		"read or trial":                       "getCustomFieldContextsForProjectsAndIssueTypes parseJqlQueries getBulkPermissions getPermittedProjects countIssues searchAndReconsileIssuesUsingJqlPost readWorkflows readWorkflowSchemes getRequiredWorkflowSchemeMappings getWorklogsForIds getWorklogsByIssueIdAndWorklogId tryAutomationRule bulkFetchIssues getIsWatchingIssueBulk countIssuesByField getBulkChangelogs getCommentsByIds getChangeLogsByIds getAutoCompletePost matchIssues sanitiseJqlQueries readWorkflowFromHistory listWorkflowHistory validateCreateWorkflows readWorkflowPreviews validateUpdateWorkflows",
 		"fixed options, no writes":            "setSharedTimeTrackingConfiguration",
 		"delivery only":                       "testEmail emailInvitation sendWebhookAgain testWebhook",

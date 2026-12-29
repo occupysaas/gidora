@@ -68,6 +68,10 @@ var oauthScopes = map[string]string{
 	"GET /rest/api/3/webhook/failed":                              "read:jira-work manage:jira-webhook",
 
 	"GET /rest/gidora/1/issue/{}/development":                                             "closed",
+	"GET /rest/gidora/1/issue/{}/cards":                                                   "closed",
+	"GET /rest/gidora/1/issue/{}/card":                                                    "send:gidora-cards",
+	"PUT /rest/gidora/1/issue/{}/card":                                                    "send:gidora-cards",
+	"DELETE /rest/gidora/1/issue/{}/card":                                                 "send:gidora-cards",
 	"POST /rest/devinfo/0.10/bulk":                                                        "send:gidora-development",
 	"GET /rest/devinfo/0.10/repository/{}":                                                "send:gidora-development",
 	"DELETE /rest/devinfo/0.10/repository/{}":                                             "send:gidora-development",
