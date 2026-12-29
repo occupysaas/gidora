@@ -2347,3 +2347,12 @@ describe('the archive', () => {
     expect(await keys()).toEqual(['DEMO', 'LANG'])
   })
 })
+
+describe('moving issues', () => {
+  it('gives no number twice', async () => {
+    const make = async () => (await call('POST', '/rest/api/3/issue', { fields: { project: { key: 'DEMO' }, issuetype: { id: '1' }, summary: 'New' } })).body.key
+    const first = await make()
+    await call('DELETE', '/rest/api/3/issue/' + first)
+    expect(await make()).not.toBe(first)
+  })
+})

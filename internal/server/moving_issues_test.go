@@ -291,7 +291,7 @@ func TestMoveFillsWhatIsLost(t *testing.T) {
 	shop := newShop(ada)
 	field := addField(ada, "select")
 	context, _, _ := addContext(ada, field, "Demo", projectID(ada, "DEMO"))
-	addContext(ada, field, "Shop", shop)
+	shopContext, _, _ := addContext(ada, field, "Shop", shop)
 	ada.want(200, "POST", fieldPath+"/"+field+"/context/"+context+"/option", `{"options":[{"value":"Blue"}]}`)
 	key := newTask(ada, "DEMO", "Task", `,"`+field+`":{"value":"Blue"}`)
 	choice := func() any { return ada.want(200, "GET", issuePath+"/"+key, "").at("fields", field) }
@@ -300,6 +300,26 @@ func TestMoveFillsWhatIsLost(t *testing.T) {
 	equal(t, "a choice that Shop doesn't have", choice(), nil)
 	equal(t, "back", ada.carry("DEMO,1", "", key), "")
 	equal(t, "the choice again", choice().(map[string]any)["value"], "Blue")
+
+	// Another choice there doesn't replace the one here, and of several none is lost.
+	ada.want(200, "POST", fieldPath+"/"+field+"/context/"+shopContext+"/option", `{"options":[{"value":"Purple"}]}`)
+	equal(t, "there again", ada.carry("SHOP,1", "", key), "")
+	ada.want(204, "PUT", issuePath+"/"+key, `{"fields":{"`+field+`":{"value":"Purple"}}}`)
+	equal(t, "back with another", ada.carry("DEMO,1", "", key), "")
+	equal(t, "the first choice", choice().(map[string]any)["value"], "Blue")
+	many := addField(ada, "multiselect")
+	manyContext, _, _ := addContext(ada, many, "Demo", projectID(ada, "DEMO"))
+	addContext(ada, many, "Shop", shop)
+	ada.want(200, "POST", fieldPath+"/"+many+"/context/"+manyContext+"/option", `{"options":[{"value":"Blue"}]}`)
+	ada.want(204, "PUT", issuePath+"/"+key, `{"fields":{"`+many+`":[{"value":"Red"},{"value":"Blue"}]}}`)
+	several := func() string {
+		got := ada.want(200, "GET", issuePath+"/"+key, "")
+		return got.texts(got.at("fields", many), "value")
+	}
+	equal(t, "several there", ada.carry("SHOP,1", "", key), "")
+	equal(t, "what Shop has", several(), "Red")
+	equal(t, "several back", ada.carry("DEMO,1", "", key), "")
+	equal(t, "all of them", several(), "Red, Blue")
 
 	// Someone who can't be assigned there makes room for whoever can.
 	ada.want(204, "PUT", issuePath+"/DEMO-5", `{"fields":{"assignee":{"accountId":"`+s.mei+`"}}}`)

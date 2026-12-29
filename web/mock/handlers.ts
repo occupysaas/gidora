@@ -949,6 +949,7 @@ export const handlers: Handlers = {
     notify(state, issue, { created: true, assignee: issue.assignee, mentioned: people })
     issue.rank = Math.max(0, ...state.issues.filter((i) => i.projectId === project.id).map(rankOf)) + step
     state.issues.push(issue)
+    lastNumber(state, project.id)
     joinFamily(state, issue)
     return { id: issue.id, key: issue.key, self: `${view.api}/issue/${issue.id}` }
   },

@@ -690,11 +690,6 @@ func (i issue) checkGiven(ctx context.Context, tx pgx.Tx, u auth.User, given map
 // until the issue returns. Other values stay as they are, also those of fields that
 // the new project doesn't show.
 func (i issue) moveCustom(ctx context.Context, tx pgx.Tx, u auth.User, from int64, given map[string]movedValue) ([]Change, error) {
-	if from != i.projectID {
-		if err := i.returnChoices(ctx, tx, u); err != nil {
-			return nil, err
-		}
-	}
 	if _, err := tx.Exec(ctx, `UPDATE custom_values v SET option_id = next.id
 		FROM issues i, custom_options old, custom_options next
 		WHERE i.id = $1 AND `+access.VisibleIssue("i", "$2")+` AND v.issue_id = i.id AND old.id = v.option_id
@@ -710,6 +705,9 @@ func (i issue) moveCustom(ctx context.Context, tx pgx.Tx, u auth.User, from int6
 				RETURNING v.issue_id, v.field_id, v.position, v.option_id)
 			INSERT INTO set_aside_choices (project_id, issue_id, field_id, position, option_id) SELECT $3, * FROM gone`,
 			i.id, u.AccountID, from); err != nil {
+			return nil, err
+		}
+		if err := i.returnChoices(ctx, tx, u); err != nil {
 			return nil, err
 		}
 	}
@@ -733,14 +731,17 @@ func (i issue) moveCustom(ctx context.Context, tx pgx.Tx, u auth.User, from int6
 	return i.saveCustom(ctx, tx, u, changed)
 }
 
-// returnChoices gives back what was set aside when the issue left this project, if
-// the field didn't get a value since.
+// returnChoices gives back what was set aside when the issue left this project. A
+// field for one choice keeps the one that it got since.
 func (i issue) returnChoices(ctx context.Context, tx pgx.Tx, u auth.User) error {
 	_, err := tx.Exec(ctx, `WITH back AS (DELETE FROM set_aside_choices s USING issues i
 			WHERE i.id = $1 AND `+access.VisibleIssue("i", "$2")+` AND s.issue_id = i.id AND s.project_id = i.project_id
 			RETURNING s.issue_id, s.field_id, s.position, s.option_id)
-		INSERT INTO custom_values (issue_id, field_id, position, option_id) SELECT * FROM back b
-			WHERE NOT EXISTS (SELECT 1 FROM custom_values v WHERE v.issue_id = b.issue_id AND v.field_id = b.field_id)`, i.id, u.AccountID)
+		INSERT INTO custom_values (issue_id, field_id, position, option_id) 
+			SELECT b.issue_id, b.field_id, b.position + 1 + coalesce((SELECT max(v.position) FROM custom_values v WHERE v.issue_id = b.issue_id AND v.field_id = b.field_id), -1), b.option_id
+			FROM back b JOIN custom_fields f ON f.id = b.field_id
+			WHERE NOT EXISTS (SELECT 1 FROM custom_values v WHERE v.issue_id = b.issue_id AND v.field_id = b.field_id
+				AND (f.kind <> 'multiselect' OR v.option_id = b.option_id))`, i.id, u.AccountID)
 	return err
 }
 
