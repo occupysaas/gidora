@@ -6,6 +6,7 @@ import { issueOperations, historyOf } from './issueOperations.ts'
 import { administrationHandlers } from './administration.ts'
 import { archiveHandlers, archiveOf } from './archive.ts'
 import { bulkHandlers, submit } from './bulk.ts'
+import { lastNumber, moveHandlers } from './moving.ts'
 import { act } from './actions.ts'
 import { activeFields, customChanges, customMeta, defaults, details, fieldHandlers, setCustom } from './fields.ts'
 import { chooseComponents, componentAssignee, componentChanges, componentHandlers, componentsOf, shortComponent } from './components.ts'
@@ -152,6 +153,7 @@ export function findIssue(state: State, value: string) {
   const match = /^([A-Z][A-Z0-9]*)-(\d{1,9})$/.exec(key)
   const project = match && state.projects.find((p) => p.key === match[1] || p.formerKeys?.includes(match[1]!))
   const found = state.issues.find((i) => (match ? i.key === `${project?.key}-${Number(match[2])}` : i.id === key))
+    ?? (match && state.issues.find((i) => i.former?.some((f) => f.project === project?.id && f.number === Number(match[2]))))
   return found && seesIssue(state, found) ? found : undefined
 }
 function issueOf({ state, params }: Any) {
@@ -214,6 +216,7 @@ function record(state: State, issue: MockIssue, before: MockIssue) {
     status: (i) => nameOf(state.statuses, i.statusId),
     resolution: (i) => resolutionOf(state, i)?.name ?? '',
     archived: (i) => i.archived ? 'Archived' : '',
+    Key: (i) => i.key,
     location: (i) => i.inBacklog && !hasSprints(state, i.projectId) ? 'Backlog' : 'Board',
     sprint: (i) => state.sprints.find((s) => s.id === i.sprintId)?.name ?? '',
     priority: (i) => nameOf(state.priorities, i.priorityId),
@@ -377,6 +380,10 @@ function addComment(state: State, issue: MockIssue, { body, limit }: NewComment)
   for (const id of [state.me, ...mentioned(body)]) if (seesComment(state, issue, comment, id)) autoWatch(state, issue, id)
   issue.comments = [...issue.comments, comment]
   return comment
+}
+function toTheEnd(state: State, family: MockIssue[]) {
+  const last = state.issues.filter((i) => i.projectId === family[0]!.projectId && !family.includes(i)).at(-1)
+  if (last) place(state, family, last, false)
 }
 function assign(state: State, issue: MockIssue, accountId: string | null) {
   if (issue.assignee === accountId) return
@@ -916,7 +923,7 @@ export const handlers: Handlers = {
     const project = findProject(state, input.project.id ?? input.project.key)
     requireAccess(state, project.id, 'CREATE_ISSUES')
     if (!input.issuetype) throw new ApiError(400, '', { issuetype: 'Choose an issue type.' })
-    const last = Math.max(0, ...state.issues.filter((i) => i.projectId === project.id).map((i) => Number(i.key.split('-')[1])))
+    const last = lastNumber(state, project.id)
     const time = now()
     const issue: MockIssue = {
       id: newId(state), key: `${project.key}-${last + 1}`, projectId: project.id, typeId: '1', statusId: flowOf(state, project.id).transitions.find((t) => t.type === 'INITIAL')!.toStatusReference, priorityId: defaultPriorityOf(state, project.id).id,
@@ -1178,10 +1185,12 @@ export const handlers: Handlers = {
   ...countHandlers,
   ...dashboardHandlers,
   ...bulkHandlers,
-  ...archiveHandlers(findIssue, record, (state, family) => {
-    const last = state.issues.filter((i) => i.projectId === family[0]!.projectId && !family.includes(i)).at(-1)
-    if (last) place(state, family, last, false)
-  }, (c, ids, apply) => submit(c, 'archive', ids, apply)),
+  ...moveHandlers({
+    find: findIssue, record, toTheEnd, flowOf, submit: (c, ids, apply) => submit(c, 'move', ids, apply, c.body.sendBulkNotification !== false),
+    required: (state, project, type) => screen(state, project, type, undefined, 'create').filter(f => f.create && f.required).map(f => f.key),
+    setFields: (state, issue, input) => applyFields(state, issue, input),
+  }),
+  ...archiveHandlers(findIssue, record, toTheEnd, (c, ids, apply) => submit(c, 'archive', ids, apply)),
   ...filterHandlers(columnNames),
 
   ...fieldHandlers((view, state) => [...editableFields(state, view, []), ...readOnlyFields].map((f) => ({

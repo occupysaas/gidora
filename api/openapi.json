@@ -3834,6 +3834,59 @@
         "x-gidora-item": "A14"
       }
     },
+    "/rest/api/3/bulk/issues/move": {
+      "post": {
+        "operationId": "submitBulkMove",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueBulkMovePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmittedBulkOperation"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkOperationErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkOperationErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "x-oauth-scopes": [
+          "write:jira-work"
+        ],
+        "x-source": "https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json (submitBulkMove)",
+        "x-gidora-item": "A29"
+      }
+    },
     "/rest/api/3/bulk/issues/transition": {
       "get": {
         "operationId": "getAvailableTransitions",
@@ -47315,6 +47368,27 @@
         ],
         "type": "object"
       },
+      "IssueBulkMovePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "sendBulkNotification": {
+            "default": true,
+            "nullable": true,
+            "type": "boolean",
+            "writeOnly": true
+          },
+          "targetToSourcesMapping": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/targetToSourcesMapping"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "targetToSourcesMapping"
+        ],
+        "type": "object"
+      },
       "IssueBulkOperationsFieldOption": {
         "additionalProperties": false,
         "type": "object"
@@ -51687,6 +51761,27 @@
               "$ref": "#/components/schemas/MoveChoice"
             }
           }
+        }
+      },
+      "MovedFieldValue": {
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "retain": {
+            "type": "boolean",
+            "default": true,
+            "nullable": true
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "adf",
+              "raw"
+            ]
+          },
+          "value": {}
         }
       },
       "MultiIssueEntityProperties": {
@@ -64626,6 +64721,135 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "targetClassification": {
+        "additionalProperties": false,
+        "nullable": true,
+        "properties": {
+          "classifications": {
+            "additionalProperties": {
+              "items": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "type": "array",
+              "writeOnly": true
+            },
+            "type": "object",
+            "writeOnly": true
+          },
+          "issueType": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "projectKeyOrId": {
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "classifications"
+        ],
+        "type": "object",
+        "writeOnly": true
+      },
+      "targetMandatoryFields": {
+        "additionalProperties": false,
+        "nullable": true,
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MovedFieldValue"
+            },
+            "type": "object",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "type": "object",
+        "writeOnly": true
+      },
+      "targetStatus": {
+        "additionalProperties": false,
+        "nullable": true,
+        "properties": {
+          "statuses": {
+            "additionalProperties": {
+              "items": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "type": "array",
+              "writeOnly": true
+            },
+            "type": "object",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "statuses"
+        ],
+        "type": "object",
+        "writeOnly": true
+      },
+      "targetToSourcesMapping": {
+        "additionalProperties": false,
+        "properties": {
+          "inferClassificationDefaults": {
+            "type": "boolean",
+            "writeOnly": true
+          },
+          "inferFieldDefaults": {
+            "type": "boolean",
+            "writeOnly": true
+          },
+          "inferStatusDefaults": {
+            "type": "boolean",
+            "writeOnly": true
+          },
+          "inferSubtaskTypeDefault": {
+            "type": "boolean",
+            "writeOnly": true
+          },
+          "issueIdsOrKeys": {
+            "items": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "type": "array",
+            "writeOnly": true
+          },
+          "targetClassification": {
+            "items": {
+              "$ref": "#/components/schemas/targetClassification"
+            },
+            "nullable": true,
+            "type": "array",
+            "writeOnly": true
+          },
+          "targetMandatoryFields": {
+            "items": {
+              "$ref": "#/components/schemas/targetMandatoryFields"
+            },
+            "nullable": true,
+            "type": "array",
+            "writeOnly": true
+          },
+          "targetStatus": {
+            "items": {
+              "$ref": "#/components/schemas/targetStatus"
+            },
+            "nullable": true,
+            "type": "array",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "issueIdsOrKeys"
+        ],
         "type": "object"
       }
     }

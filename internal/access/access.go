@@ -29,6 +29,7 @@ const (
 	AssignableUser       Permission = "ASSIGNABLE_USER"
 	ModifyReporter       Permission = "MODIFY_REPORTER"
 	DeleteIssues         Permission = "DELETE_ISSUES"
+	MoveIssues           Permission = "MOVE_ISSUES"
 	WorkOnIssues         Permission = "WORK_ON_ISSUES"
 	EditOwnWorklogs      Permission = "EDIT_OWN_WORKLOGS"
 	EditAllWorklogs      Permission = "EDIT_ALL_WORKLOGS"
@@ -69,6 +70,7 @@ var rules = map[Permission]rule{
 	AssignableUser:       {name: "Be assigned issues"},
 	ModifyReporter:       {name: "Change the reporter", serverAdmin: true},
 	DeleteIssues:         {name: "Delete issues", serverAdmin: true, onIssue: true},
+	MoveIssues:           {name: "Move issues to another project", serverAdmin: true, onIssue: true},
 	WorkOnIssues:         {name: "Work on issues", serverAdmin: true, onIssue: true},
 	EditOwnWorklogs:      {name: "Edit own worklogs", serverAdmin: true, onIssue: true},
 	EditAllWorklogs:      {name: "Edit all worklogs", serverAdmin: true, onIssue: true},

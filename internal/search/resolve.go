@@ -28,8 +28,8 @@ const projectLookup = `
 var issueLookup = `
  SELECT v, i.id::text FROM unnest($2::text[]) v
  JOIN issues i ON i.id = CASE WHEN v ~ '^[0-9]+$' AND pg_input_is_valid(v, 'bigint') THEN v::bigint END OR
-   (v ~ '^[a-zA-Z][a-zA-Z0-9]*-[0-9]+$' AND i.project_id = project_with_key(upper(split_part(v,'-',1)))
-     AND i.number = CASE WHEN pg_input_is_valid(split_part(v,'-',2), 'integer') THEN split_part(v,'-',2)::integer END)
+   (v ~ '^[a-zA-Z][a-zA-Z0-9]*-[0-9]+$' AND i.id = issue_with_key(upper(split_part(v,'-',1)),
+     CASE WHEN pg_input_is_valid(split_part(v,'-',2), 'integer') THEN split_part(v,'-',2)::integer END))
  WHERE ` + access.VisibleIssue("i", "$1")
 
 // People named on a visible issue may have left its project since. Only

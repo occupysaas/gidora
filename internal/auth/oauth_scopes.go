@@ -409,6 +409,7 @@ var oauthScopes = map[string]string{
 	"POST /rest/agile/1.0/sprint/{}/swap":                      "write:jira-work",
 	"POST /rest/api/3/bulk/issues/delete":                      "write:jira-work",
 	"POST /rest/api/3/bulk/issues/fields":                      "write:jira-work",
+	"POST /rest/api/3/bulk/issues/move":                        "write:jira-work",
 	"POST /rest/api/3/bulk/issues/transition":                  "write:jira-work",
 	"POST /rest/api/3/bulk/issues/unwatch":                     "write:jira-work",
 	"POST /rest/api/3/bulk/issues/watch":                       "write:jira-work",

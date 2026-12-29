@@ -644,6 +644,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rest/api/3/bulk/issues/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitBulkMove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rest/api/3/bulk/issues/transition": {
         parameters: {
             query?: never;
@@ -9526,6 +9542,13 @@ export interface components {
             /** @default true */
             sendBulkNotification: boolean | null;
         };
+        IssueBulkMovePayload: {
+            /** @default true */
+            sendBulkNotification: boolean | null;
+            targetToSourcesMapping: {
+                [key: string]: components["schemas"]["targetToSourcesMapping"];
+            };
+        };
         IssueBulkOperationsFieldOption: Record<string, never>;
         IssueBulkTransitionForWorkflow: {
             readonly isTransitionsFiltered?: boolean;
@@ -10698,6 +10721,13 @@ export interface components {
         };
         MoveNeed: {
             anyOf: components["schemas"]["MoveChoice"][];
+        };
+        MovedFieldValue: {
+            /** @default true */
+            retain: boolean | null;
+            /** @enum {string} */
+            type?: "adf" | "raw";
+            value: unknown;
         };
         MultiIssueEntityProperties: {
             issues?: components["schemas"]["IssueEntityPropertiesForMultiUpdate"][];
@@ -14460,6 +14490,33 @@ export interface components {
             /** Format: int64 */
             worklogId?: number;
         };
+        targetClassification: {
+            classifications: {
+                [key: string]: string[];
+            };
+            issueType?: string;
+            projectKeyOrId?: string;
+        } | null;
+        targetMandatoryFields: {
+            fields: {
+                [key: string]: components["schemas"]["MovedFieldValue"];
+            };
+        } | null;
+        targetStatus: {
+            statuses: {
+                [key: string]: string[];
+            };
+        } | null;
+        targetToSourcesMapping: {
+            inferClassificationDefaults?: boolean;
+            inferFieldDefaults?: boolean;
+            inferStatusDefaults?: boolean;
+            inferSubtaskTypeDefault?: boolean;
+            issueIdsOrKeys: string[];
+            targetClassification?: components["schemas"]["targetClassification"][] | null;
+            targetMandatoryFields?: components["schemas"]["targetMandatoryFields"][] | null;
+            targetStatus?: components["schemas"]["targetStatus"][] | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -17419,6 +17476,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["IssueBulkEditPayload"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmittedBulkOperation"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOperationErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOperationErrorResponse"];
+                };
+            };
+        };
+    };
+    submitBulkMove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueBulkMovePayload"];
             };
         };
         responses: {

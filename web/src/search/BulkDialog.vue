@@ -2,12 +2,12 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { api } from '../api/client'
+import { api, type Schemas } from '../api/client'
 import { useDates } from '../app/dates'
 import { focusError } from '../app/focus'
 import CustomControl from '../issues/CustomControl.vue'
 import { useChoices, type Lists, type Option } from '../issues/choices'
-import { draftFor, encode, isPartField, partFields, partLabels, type Custom, type Draft } from '../issues/customFields'
+import { draftFor, encode, isPartField, type Custom, type Draft } from '../issues/customFields'
 import { useNames } from '../issues/names'
 import RichText from '../richtext/RichText'
 import AppButton from '../ui/AppButton.vue'
@@ -17,7 +17,8 @@ import FormField from '../ui/FormField.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import SearchInput from '../ui/SearchInput.vue'
 import SelectInput from '../ui/SelectInput.vue'
-import { commonMoves, edits, type Mode } from './bulk'
+import { commonMoves, edits, settable, type Mode } from './bulk'
+import MoveChoices from './MoveChoices.vue'
 
 const props = defineProps<{ ids: string[] }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -32,7 +33,7 @@ const { formatDate, formatTime } = useDates()
 const name = useNames()
 const step = ref(0)
 const action = ref('fields')
-const actions = ['fields', 'transition', 'watch', 'unwatch', 'archive', 'delete']
+const actions = ['fields', 'transition', 'move', 'watch', 'unwatch', 'archive', 'delete']
 const choices = (ids: string[]) => ids.map(value => ({ value, label: bulkText(value) }))
 const notify = ref(true)
 const mode = ref<Mode>('ADD')
@@ -48,19 +49,14 @@ const busy = ref(false)
 const form = ref<HTMLElement>()
 const controller = new AbortController()
 onBeforeUnmount(() => controller.abort())
-const withValues = computed(() => ['fields', 'transition'].includes(action.value))
+const withValues = computed(() => ['fields', 'transition', 'move'].includes(action.value))
+const places = ref<InstanceType<typeof MoveChoices>>()
+const plan = ref<Schemas['IssueBulkMovePayload']['targetToSourcesMapping']>()
 const multiple = computed(() => key.value === 'labels' || isPartField(key.value))
 const fields = computed<Custom[]>(() => {
   const l = lists.value
   if (!l) return []
-  const definitions: Record<string, [string, string, Option[]?]> = {
-    labels: ['issue.labels', 'labels'], ...Object.fromEntries(partFields.map((f): [string, [string, string, Option[]]] => [f, [partLabels[f], 'multiselect', l.parts[f]]])),
-    priority: ['issue.priority', 'select', l.priority], issuetype: ['issue.type', 'select', l.issuetype],
-    summary: ['issue.summary', 'textfield'], description: ['issue.description', 'textarea'],
-    duedate: ['issue.dueDate', 'datepicker'], assignee: ['issue.assignee', 'userpicker'], reporter: ['issue.reporter', 'userpicker'],
-  }
-  return [...Object.entries(definitions).filter(([k]) => ['summary', 'issuetype'].includes(k) || l.order.includes(k))
-    .map(([key, [label, kind, options]]) => ({ key, name: t(label), kind, options: options ?? [] })), ...l.custom]
+  return settable(l, t)
 })
 const field = computed(() => fields.value.find(f => f.key === key.value))
 watch(key, () => {
@@ -87,6 +83,10 @@ async function show(n: number) {
 async function advance() {
   if (busy.value) return
   if (step.value === 2) return submit()
+  if (step.value === 1 && action.value === 'move') {
+    plan.value = places.value?.plan()
+    return plan.value ? show(2) : focusError(form.value ?? null)
+  }
   if (step.value === 1) {
     const required = ['priority', 'issuetype', 'summary', 'reporter'].includes(key.value) || field.value?.kind === 'datetime'
     if (action.value === 'transition') error.value = move.value ? '' : t('screens.missing')
@@ -98,6 +98,7 @@ async function advance() {
     return show(2)
   }
   if (!withValues.value) return show(2)
+  if (action.value === 'move') return show(1)
   busy.value = true
   failed.value = ''
   try {
@@ -134,6 +135,7 @@ function send() {
       const bulkTransitionInputs = [{ ...selected, transitionId: move.value }]
       return api.POST('/rest/api/3/bulk/issues/transition', { body: { sendBulkNotification, bulkTransitionInputs } })
     }
+    case 'move': return api.POST('/rest/api/3/bulk/issues/move', { body: { sendBulkNotification, targetToSourcesMapping: plan.value! } })
     case 'archive': return api.POST('/rest/gidora/1/bulk/archive', { body: { ...selected, sendBulkNotification: false } })
     case 'delete': return api.POST('/rest/api/3/bulk/issues/delete', { body: { ...selected, sendBulkNotification: false } })
     case 'watch': return api.POST('/rest/api/3/bulk/issues/watch', { body: selected })
@@ -166,6 +168,8 @@ async function submit() {
       <FormField v-if="step === 0" :label="t('bulk.action')">
         <SelectInput v-model="action" :options="choices(actions)" @update:model-value="failed = ''" />
       </FormField>
+      <MoveChoices v-if="step && action === 'move'" v-show="step === 1" ref="places" :ids="ids" />
+      <CheckBox v-if="step === 1 && action === 'move'" v-model="notify" :label="t('bulk.notify')" />
       <template v-else-if="step === 1">
         <FormField v-if="action === 'transition'" :label="t('bulk.transition')" :error="error">
           <SelectInput v-model="move" :options="moves" />
@@ -184,7 +188,7 @@ async function submit() {
         </template>
         <CheckBox v-model="notify" :label="t('bulk.notify')" />
       </template>
-      <template v-else>
+      <template v-if="step === 2">
         <p class="font-bold">{{ bulkText(action) }}</p>
         <p>{{ t(action === 'delete' ? 'bulk.confirm' : 'bulk.selected', { count: ids.length }) }}</p>
         <p v-if="action === 'archive'">{{ t('archive.bulkText') }}</p>
@@ -193,6 +197,9 @@ async function submit() {
           <RichText v-if="draft && typeof draft === 'object' && !Array.isArray(draft)" :doc="draft" />
           <bdi v-else>{{ preview || t('issue.none') }}</bdi>
         </template>
+        <dl v-if="action === 'move'" class="grid gap-2">
+          <div v-for="[label, value] in places?.review" :key="label"><dt class="font-bold"><bdi>{{ label }}</bdi></dt><dd><bdi>{{ value }}</bdi></dd></div>
+        </dl>
         <bdi v-if="action === 'transition'">{{ moves.find(o => o.value === move)?.label }}</bdi>
         <p v-if="withValues">{{ t(notify ? 'bulk.notify' : 'bulk.silent') }}</p>
       </template>

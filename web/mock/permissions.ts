@@ -23,6 +23,7 @@ const names = {
   ASSIGNABLE_USER: 'Be assigned issues',
   MODIFY_REPORTER: 'Change the reporter',
   DELETE_ISSUES: 'Delete issues',
+  MOVE_ISSUES: 'Move issues to another project',
   ADD_COMMENTS: 'Add comments',
   EDIT_OWN_COMMENTS: 'Edit own comments',
   DELETE_ALL_COMMENTS: 'Delete any comment',
