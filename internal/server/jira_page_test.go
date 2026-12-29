@@ -119,7 +119,7 @@ func TestJiraPage(t *testing.T) {
 	post(a, 200, "check", "", login+`,"keys":["SHOP"]`)
 	checked := wait(b, "checked")
 	id := checked.at("id").(string)
-	equal(t, "estimate", checked.at("projects", 0, "estimate"), float64(2))
+	equal(t, "estimate", checked.at("projects", 0, "estimate"), float64(1))
 	noJiraSecret(t, s, secret)
 	post(a, 409, "start", "stale", "")
 	const addresses = `,"addresses":{"mei":"MEI@example.com"}`
@@ -131,6 +131,7 @@ func TestJiraPage(t *testing.T) {
 	post(a, 409, "start", id, addresses)
 	post(a, 409, "discard", run.at("id").(string), "")
 	running := wait(a, "importing")
+	equal(t, "counted by the check", running.at("projects", 0, "estimate"), float64(2))
 	equal(t, "committed", running.at("projects", 0, "issues"), float64(1))
 	equal(t, "none is complete yet", running.at("projects", 0, "complete"), float64(0))
 	noJiraSecret(t, s, secret)

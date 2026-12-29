@@ -358,6 +358,9 @@ func (s *Runner) change(ctx context.Context, viewer string, in api.JiraAction) (
 	}
 	for i := range j.Projects {
 		p := &j.Projects[i]
+		if in.Action == "start" && p.Issues > 0 {
+			p.Estimate = p.Issues // The check has counted them.
+		}
 		p.Issues = 0
 		if in.Action != "resume" || !j.importing {
 			p.Findings = []api.JiraFinding{}

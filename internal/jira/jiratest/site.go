@@ -143,7 +143,7 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			object{"id": "customfield_44", "name": "Epic Link", "schema": object{"custom": "com.pyxis.greenhopper.jira:gh-epic-link"}},
 			object{"id": "customfield_45", "name": "Issue color", "schema": object{"custom": "com.pyxis.greenhopper.jira:jsw-issue-color"}}))
 	case "search/approximate-count":
-		send(object{"count": 2})
+		send(object{"count": 1})
 	case "search/jql":
 		key := "SHOP"
 		if strings.Contains(q.Get("jql"), "DEMO") {
