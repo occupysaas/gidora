@@ -50,7 +50,7 @@ async function retry() {
     <h2 tabindex="-1" class="text-lg">{{ t('cards.title') }}</h2>
     <EmptyState v-if="failed" :title="t('cards.error')"><AppButton @click="retry">{{ t('error.retry') }}</AppButton></EmptyState>
     <ul v-else class="mt-2 grid gap-3">
-      <li v-for="(card, index) in cards" :key="index" class="border border-hair p-3">
+      <li v-for="(card, index) in cards" :key="index" class="rounded border border-hair p-3">
         <h3 class="font-bold">
           <a v-if="card.url && webHost(card.url)" class="inline-flex min-h-11 items-center text-accent underline hover:text-accent-hover"
             :href="card.url" target="_blank" rel="noopener noreferrer"><bdi>{{ card.title }}</bdi></a>
