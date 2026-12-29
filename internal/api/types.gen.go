@@ -10048,7 +10048,10 @@ type JiraPriorityField struct {
 
 // JiraProject defines model for JiraProject.
 type JiraProject struct {
-	Accounts int           `json:"accounts"`
+	Accounts int `json:"accounts"`
+
+	// Complete How many of the issues have their watchers, votes, web links and files.
+	Complete int           `json:"complete"`
 	Done     bool          `json:"done"`
 	Estimate int           `json:"estimate"`
 	Files    int           `json:"files"`

@@ -133,7 +133,7 @@ func TestFileReport(t *testing.T) {
 			}
 			continue
 		}
-		for _, want := range []string{"SHOP-1", "bad 501", "bad 502", "bad 503", "bad 504", "SHOP-3", "too large", "404", "403", "wrong size", "25 files processed, 3 imported", "MiB"} {
+		for _, want := range []string{"SHOP-1", "bad 501", "bad 502", "bad 503", "bad 504", "SHOP-3", "too large", "404", "403", "wrong size", "25 files processed, 3 imported", "files of 2 issues done", "MiB"} {
 			if !strings.Contains(out.String(), want) {
 				t.Errorf("missing %q in %s", want, out.String())
 			}

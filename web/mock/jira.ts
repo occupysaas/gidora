@@ -27,7 +27,7 @@ export function jira(state: State, body?: Schemas['JiraAction']): Run {
       run.step = 'done'
       for (const p of run.projects) {
         p.done = true
-        p.issues = 2
+        p.issues = p.complete = 2
         p.files = 1
         const id = String(state.nextId++)
         state.projectSchemes.set(id, scheme)
@@ -46,7 +46,7 @@ export function jira(state: State, body?: Schemas['JiraAction']): Run {
     if (run.step !== 'idle') throw conflict
     if (!cloudSite(site) || !email.includes('@')) throw new ApiError(400)
     const projects = ['SHOP', 'DEMO', 'A_B'].map((key) => ({
-      key, name: key, estimate: 0, issues: 0, accounts: 0, files: 0, done: false, findings: [],
+      key, name: key, estimate: 0, issues: 0, complete: 0, accounts: 0, files: 0, done: false, findings: [],
       reason: key === 'A_B' ? 'invalidKey' : state.projects.some((p) => p.key === key || p.formerKeys?.includes(key)) ? 'taken' : '',
     }))
     if (action === 'list') return { ...idle(), site, email, step: 'choose', projects }
@@ -71,7 +71,7 @@ export function jira(state: State, body?: Schemas['JiraAction']): Run {
     run.people = []
     imports.set(state, state.defaultScheme)
     run.step = 'importing'
-    for (const p of run.projects) p.issues = 0
+    for (const p of run.projects) p.issues = p.complete = 0
   } else throw conflict
   return run
 }

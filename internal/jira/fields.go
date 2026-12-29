@@ -19,7 +19,7 @@ import (
 type definitions struct {
 	fields map[string]fields.Field
 	sprint string
-	// computed fields say nothing that a person entered
+	// computed fields say nothing that a person entered, or what another field says too
 	computed map[string]bool
 }
 
@@ -46,6 +46,8 @@ func (c *Client) definitions(ctx context.Context) (definitions, error) {
 		case "com.pyxis.greenhopper.jira:gh-sprint":
 			d.sprint = f.ID
 		case "com.pyxis.greenhopper.jira:gh-lexo-rank",
+			"com.pyxis.greenhopper.jira:gh-epic-link", // the parent
+			"com.pyxis.greenhopper.jira:gh-epic-status", "com.pyxis.greenhopper.jira:gh-epic-color", "com.pyxis.greenhopper.jira:jsw-issue-color",
 			"com.atlassian.jira.ext.charting:timeinstatus", "com.atlassian.jira.ext.charting:firstresponsedate",
 			"com.atlassian.jira.plugins.jira-development-integration-plugin:devsummarycf":
 			d.computed[f.ID] = true

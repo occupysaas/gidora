@@ -139,7 +139,9 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} {
 			defs = append(defs, object{"id": "customfield_" + strconv.Itoa(n+1), "name": f[0], "schema": object{"custom": prefix + f[1]}})
 		}
-		send(append(defs, object{"id": "customfield_42", "name": "Iteration", "schema": object{"custom": "com.pyxis.greenhopper.jira:gh-sprint"}}, object{"id": "customfield_43", "name": "Rank", "schema": object{"custom": "com.pyxis.greenhopper.jira:gh-lexo-rank"}}))
+		send(append(defs, object{"id": "customfield_42", "name": "Iteration", "schema": object{"custom": "com.pyxis.greenhopper.jira:gh-sprint"}}, object{"id": "customfield_43", "name": "Rank", "schema": object{"custom": "com.pyxis.greenhopper.jira:gh-lexo-rank"}},
+			object{"id": "customfield_44", "name": "Epic Link", "schema": object{"custom": "com.pyxis.greenhopper.jira:gh-epic-link"}},
+			object{"id": "customfield_45", "name": "Issue color", "schema": object{"custom": "com.pyxis.greenhopper.jira:jsw-issue-color"}}))
 	case "search/approximate-count":
 		send(object{"count": 2})
 	case "search/jql":
@@ -236,6 +238,7 @@ func (s *Site) issue(key string, n int) object {
 		f["customfield_3"] = []object{{"value": "Bold"}, {"value": "Plain"}, {"value": "BOLD"}}
 		f["customfield_4"] = date
 		f["customfield_11"] = object{"value": "Shop"}
+		f["customfield_44"], f["customfield_45"] = key+"-3", "purple"
 		f["customfield_42"] = []object{{"id": 5}, {"id": 6}, {"id": 7}}
 		f["customfield_2"] = object{"value": "Blue"}
 		f["comment"] = comments(0)
