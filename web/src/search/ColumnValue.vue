@@ -39,7 +39,7 @@ const text = computed(() => {
     case 'watches': return n(f?.watches?.watchCount ?? 0)
     case 'timeoriginalestimate': return duration(f?.timeoriginalestimate)
     case 'timeestimate': return duration(f?.timeestimate)
-    case 'timespent': return duration(f?.timespent ?? 0)
+    case 'timespent': return duration(f?.timespent)
     case 'votes': return n(f?.votes?.votes ?? 0)
   }
 })

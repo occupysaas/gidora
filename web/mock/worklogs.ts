@@ -20,11 +20,11 @@ export function visibleWork(state: State, issue: MockIssue, deleted = false) {
 }
 
 export function tracking(state: State, i: MockIssue) {
-  const timespent = visibleWork(state, i).reduce((sum, w) => sum + w.seconds, 0) || undefined
+  const timespent = visibleWork(state, i).reduce((sum, w) => sum + w.seconds, 0)
   return {
     timespent, timeoriginalestimate: i.original, timeestimate: i.remaining,
     timetracking: {
-      timeSpent: duration(timespent) || undefined, timeSpentSeconds: timespent,
+      timeSpent: duration(timespent), timeSpentSeconds: timespent,
       originalEstimate: duration(i.original) || undefined, originalEstimateSeconds: i.original,
       remainingEstimate: duration(i.remaining) || undefined, remainingEstimateSeconds: i.remaining,
     },

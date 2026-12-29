@@ -35,7 +35,10 @@ logs, 150 links, 6 sprints and 120 files. [How it was done](../../designs/j8-lar
 
 - The page and the command show how far the watchers and web links are.
 - The report no longer counts epic links and Jira's own colors as left behind.
-- Work logs and `serverInfo` write times like Jira. Issues without work have no time spent.
+- Work logs and `serverInfo` write times like Jira.
+
+Gidora still gives issues without work a time spent of `0m`. Clients may read it, and an upgrade
+takes nothing out of an answer.
 
 ## Not tried
 

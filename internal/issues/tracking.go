@@ -53,18 +53,10 @@ func formatted(seconds *int64) *string {
 	return new(worktime.Format(*seconds))
 }
 
-// worked is the time spent, if there is any work.
-func (i issue) worked() *int64 {
-	if i.spent == 0 {
-		return nil
-	}
-	return &i.spent
-}
-
 func (i issue) tracking() *api.TimeTrackingDetails {
 	return &api.TimeTrackingDetails{
 		OriginalEstimate: formatted(i.original), OriginalEstimateSeconds: i.original,
 		RemainingEstimate: formatted(i.remaining), RemainingEstimateSeconds: i.remaining,
-		TimeSpent: formatted(i.worked()), TimeSpentSeconds: i.worked(),
+		TimeSpent: new(worktime.Format(i.spent)), TimeSpentSeconds: &i.spent,
 	}
 }

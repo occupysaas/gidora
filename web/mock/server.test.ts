@@ -2271,7 +2271,7 @@ it('limits work lists, totals, sync and search to the reader', async () => {
   await call('POST', '/rest/gidora/1/session', { email: 'mei@example.com', password: 'any' })
   expect((await call('GET', entry)).status).toBe(404)
   expect((await call('GET', work)).body.total).toBe(0)
-  expect((await call('GET', issue)).body.fields.timetracking.timeSpentSeconds).toBeUndefined()
+  expect((await call('GET', issue)).body.fields.timetracking.timeSpentSeconds).toBe(0)
   expect((await call('GET', '/rest/api/3/worklog/updated?since=0')).body.values).toEqual([])
   expect((await call('POST', '/rest/api/3/search/jql', { jql: 'timeSpent >= 1m' })).body.issues).toEqual([])
 })

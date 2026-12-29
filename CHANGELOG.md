@@ -12,7 +12,7 @@
 - [Managing accounts and groups with SCIM](docs/single-sign-on.md#authentik) is tested with a real provider, authentik, and the guide says how to set it up.
 - [Tables](docs/designs/w9-tables.md) in descriptions and comments can be written, changed and pasted from a spreadsheet. Those from the API or an import are shown, with merged cells.
 - [The import from Jira](docs/import-from-jira.md) was tried with 3,100 issues, and shows how far it is while it reads watchers and web links.
-- Work logs and the server's information write times like Jira, and issues without work have no time spent.
+- Work logs and the server's information write times like Jira.
 - [An example program](docs/example-program.md) shows step by step how to sign people in and receive webhooks.
 
 ## 1.0.0-rc.3

@@ -70,10 +70,6 @@ func TestWorkSearchAndSync(t *testing.T) {
 	if _, err := time.Parse(issues.TimeFormat, got.at("created").(string)); err != nil {
 		t.Error(err)
 	}
-	l.ada.want(201, "POST", issuePath, newIssueBody("Untouched"))
-	untouched := l.mei.want(200, "GET", issuePath+"/DEMO-3?fields=timetracking,timespent", "")
-	equal(t, "no work", len(untouched.at("fields", "timetracking").(map[string]any)), 0)
-	equal(t, "no time", untouched.at("fields", "timespent"), nil)
 	id := got.at("id").(string)
 	issue := got.at("issueId").(string)
 	for c, first := range map[*client]string{l.mei: "DEMO-1", l.lea: "DEMO-2"} {

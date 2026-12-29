@@ -81,7 +81,8 @@ English, German, French, Brazilian Portuguese and Hebrew are always complete. Th
   of a project. There are no default role members for future projects. Personal search columns stay in the browser.
 - Each person and [group](designs/p5-groups.md) has one role per project.
 - Administrators can manage other people's watches only through the API.
-- [Time tracking](designs/a9-time-tracking.md) uses five eight-hour days per week. The remaining
+- [Time tracking](designs/a9-time-tracking.md) uses five eight-hour days per week. Issues without work have a
+  time spent of `0m`, which Jira leaves out. The remaining
   estimate is shared even when the work entry is private. Sprint reports leave
   worklogs out. There are no worklog properties, alternative providers or bulk moves and deletes.
 - [Votes](designs/a12-issue-likes.md) are always enabled and frozen while an issue is resolved.
