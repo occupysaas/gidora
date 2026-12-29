@@ -8981,7 +8981,8 @@ type IssueCard struct {
 	Lines []CardLine `json:"lines"`
 
 	// Program The name of the registered program.
-	Program string `json:"program"`
+	Program   string `json:"program"`
+	ProgramId string `json:"programId"`
 
 	// State Gidora shows it with a translated word. Omit it for none.
 	State *IssueCardState `json:"state,omitempty"`

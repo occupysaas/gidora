@@ -22,22 +22,25 @@ const section = ref<HTMLElement>()
 const cards = ref<Schemas['IssueCard'][]>([])
 const failed = ref(false)
 
+let latest = 0
+/** Reads the cards, unless a later call already did. */
 async function read() {
+  const call = ++latest
   const { data } = await api.GET('/rest/gidora/1/issue/{issueIdOrKey}/cards', { params: { path: { issueIdOrKey: props.issue } } }).catch(() => ({ data: undefined }))
-  return data?.cards
+  if (call !== latest) return true
+  if (data) {
+    cards.value = data.cards
+    failed.value = false
+  }
+  return !!data
 }
 async function load() {
-  const got = await read()
-  failed.value = !got
-  cards.value = got ?? []
+  if (!await read()) failed.value = true
 }
 onMounted(load)
-/** The newest again. An error keeps what is shown. */
+// An error keeps what is shown, and the page tries again.
 usePart(async () => {
-  const got = await read()
-  if (!got) return
-  failed.value = false
-  cards.value = got
+  if (!await read() && !failed.value) throw new Error()
 })
 async function retry() {
   await load()
@@ -50,7 +53,7 @@ async function retry() {
     <h2 tabindex="-1" class="text-lg">{{ t('cards.title') }}</h2>
     <EmptyState v-if="failed" :title="t('cards.error')"><AppButton @click="retry">{{ t('error.retry') }}</AppButton></EmptyState>
     <ul v-else class="mt-2 grid gap-3">
-      <li v-for="(card, index) in cards" :key="index" class="rounded border border-hair p-3">
+      <li v-for="card in cards" :key="card.programId" class="rounded border border-hair p-3">
         <h3 class="font-bold">
           <a v-if="card.url && webHost(card.url)" class="inline-flex min-h-11 items-center text-accent underline hover:text-accent-hover"
             :href="card.url" target="_blank" rel="noopener noreferrer"><bdi>{{ card.title }}</bdi></a>

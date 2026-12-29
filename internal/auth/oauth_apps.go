@@ -271,6 +271,10 @@ func (s *Service) saveProgram(w http.ResponseWriter, r *http.Request, u User) er
 					break
 				}
 			}
+			// By itself, so that open pages hear of it.
+			if _, err := tx.Exec(ctx, "DELETE FROM program_cards WHERE client=$1", id); err != nil {
+				return err
+			}
 			row = tx.QueryRow(ctx, "DELETE FROM oauth_apps WHERE id=$1 RETURNING "+programColumns, id)
 		default:
 			row = tx.QueryRow(ctx, `UPDATE oauth_apps SET name=$2,description=$3,redirects=$4,scopes=$5,active=$6,revision=gen_random_uuid()::text

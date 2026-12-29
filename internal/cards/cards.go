@@ -87,7 +87,7 @@ func change(w http.ResponseWriter, r *http.Request, accounts *auth.Service, u au
 		return err
 	}
 	err = pgx.BeginFunc(ctx, accounts.DB, func(tx pgx.Tx) error {
-		if err := u.LockProgram(ctx, tx); err != nil {
+		if err := u.LockProgram(ctx, tx, "send:gidora-cards"); err != nil {
 			return err
 		}
 		// Whoever sees the issue may show a card on it, but not on an archived one.
@@ -109,7 +109,7 @@ func read(r *http.Request, db *pgxpool.Pool, u auth.User, program string) ([]api
 	if err != nil {
 		return nil, err
 	}
-	rows, err := db.Query(r.Context(), `SELECT a.name,c.title,c.state,c.lines,c.url,c.updated
+	rows, err := db.Query(r.Context(), `SELECT a.id,a.name,c.title,c.state,c.lines,c.url,c.updated
  FROM program_cards c JOIN oauth_apps a ON a.id=c.client JOIN issues i ON i.id=c.issue_id
  WHERE i.id=$2 AND ($3='' OR a.id=$3) AND `+access.VisibleIssue("i", "$1")+` ORDER BY lower(a.name),a.id`, u.AccountID, issue.ID, program)
 	if err != nil {
@@ -118,7 +118,7 @@ func read(r *http.Request, db *pgxpool.Pool, u auth.User, program string) ([]api
 	return pgx.AppendRows([]api.IssueCard{}, rows, func(row pgx.CollectableRow) (api.IssueCard, error) {
 		var c api.IssueCard
 		var state, url string
-		err := row.Scan(&c.Program, &c.Title, &state, &c.Lines, &url, &c.Updated)
+		err := row.Scan(&c.ProgramId, &c.Program, &c.Title, &state, &c.Lines, &url, &c.Updated)
 		if state != "" {
 			c.State = (*api.IssueCardState)(&state)
 		}

@@ -9614,6 +9614,7 @@ export interface components {
             selectedIssueIdsOrKeys: string[];
         };
         IssueCard: {
+            programId: string;
             /** @description The name of the registered program. */
             program: string;
             /** @description One line, at most 255 characters. */
@@ -42500,6 +42501,13 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

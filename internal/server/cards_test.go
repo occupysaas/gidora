@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/gidora/internal/auth"
 )
 
 const cardBody = `{"title":"Invoice 4711","state":"attention","url":"https://books.example.org/4711","lines":[{"name":"Amount","value":"120 €"},{"name":"Due","value":"31 December"}]}`
@@ -101,4 +104,23 @@ func TestProgramCardLimits(t *testing.T) {
 			}
 		}
 	}
+}
+
+// A card that was on its way when the program lost its access doesn't arrive.
+func TestLockProgram(t *testing.T) {
+	s, ada, _, _, _ := newIssueSite(t)
+	_, id, account := cardProgram(s, ada, "Books")
+	lock := func(scope string) error {
+		return pgx.BeginFunc(t.Context(), s.db, func(tx pgx.Tx) error {
+			u := auth.User{AccountID: account, Program: id}
+			if err := tx.QueryRow(t.Context(), "SELECT id FROM oauth_grants WHERE account_id=$1", account).Scan(&u.GrantID); err != nil {
+				return err
+			}
+			return u.LockProgram(t.Context(), tx, scope)
+		})
+	}
+	equal(t, "with its scope", lock("send:gidora-cards"), nil)
+	equal(t, "another scope", lock("send:gidora-development") != nil, true)
+	ada.want(200, "PUT", appPrograms+"/"+id, ownProgram)
+	equal(t, "after losing it", lock("send:gidora-cards") != nil, true)
 }

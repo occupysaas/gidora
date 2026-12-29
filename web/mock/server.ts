@@ -30,6 +30,7 @@ export function createMockServer(providers: string | { id: string; name: string;
     if (!state.signedIn && !['getAnnouncement', 'getServerInfo', 'getOidc', 'startOidc', 'finishOidc', 'finishOidcAt', 'finishSignOut', 'getSession', 'signIn', 'signOut', 'resetPassword', 'forgottenPassword', 'stopEmails', 'getAllSystemAvatars', 'getAvatarImageByType', 'getAvatarImageByID', 'getAvatarImageByOwner', 'getAllProjectTypes', 'getProjectTypeByKey'].includes(operation.id)) return failure(401, 'Sign in first.')
 
     if (/^\/rest\/(devinfo|builds|deployments)\//.test(url.pathname) && request.headers.get('Authorization') !== 'Bearer mock-development') return failure(403, 'program')
+    if (url.pathname.endsWith('/cards') && request.headers.has('Authorization')) return failure(403, 'program')
     if (url.pathname.endsWith('/card') && request.headers.get('Authorization') !== 'Bearer mock-program') return failure(403, 'program')
     if (url.pathname.startsWith('/rest/gidora/1/oauth/') && request.headers.has('Authorization')) return failure(403, 'session')
     if (url.pathname === '/rest/gidora/1/jira-import' && request.headers.has('Authorization')) return failure(403, 'administrator')
