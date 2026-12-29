@@ -133,8 +133,10 @@ func TestMoveNeedsPermissions(t *testing.T) {
 	ada.want(204, "PUT", issuePath+"/DEMO-3", `{"fields":{"security":{"id":"`+level+`"}}}`)
 	equal(t, "hidden sub-task", mei.carry("SHOP,3", "", "DEMO-2"), "hidden")
 	equal(t, "nothing moved", ada.keyNow("DEMO-2"), "DEMO-2")
-	equal(t, "its level", ada.carry("SHOP,3", "", "DEMO-2"), "")
-	equal(t, "follows its parent", ada.want(200, "GET", issuePath+"/DEMO-3", "").at("fields", "security"), nil)
+	equal(t, "a sub-task isn't opened unasked", ada.carry("SHOP,3", "", "DEMO-2"), "security")
+	equal(t, "the family stays", ada.keyNow("DEMO-4"), "DEMO-4")
+	equal(t, "asked", ada.carry("SHOP,3", `,"targetMandatoryFields":[{"fields":{"security":{"value":["-1"]}}}]`, "DEMO-2"), "")
+	equal(t, "open now", ada.want(200, "GET", issuePath+"/DEMO-3", "").at("fields", "security"), nil)
 	ada.archive("DEMO-1")
 	equal(t, "archived", ada.carry("SHOP,4", "", "DEMO-1"), "archived")
 }
@@ -258,4 +260,82 @@ func TestMoveTellsWatchers(t *testing.T) {
 	ada.want(204, "DELETE", "/rest/gidora/1/project/DEMO/member/"+s.mei, "")
 	equal(t, "back", ada.carry("DEMO,1", "", "SHOP-1"), "")
 	equal(t, "not theirs any more", ada.want(200, "GET", issuePath+"/DEMO-1", "").at("fields", "assignee"), nil)
+}
+
+func TestMoveIsNoWayAroundEditing(t *testing.T) {
+	t.Parallel()
+	s, ada, mei, _ := newFamily(t)
+	newShop(ada)
+	ada.want(204, "PUT", "/rest/gidora/1/project/SHOP/member/"+s.mei, "")
+	replace := `,"targetMandatoryFields":[{"fields":{"summary":{"value":["Replaced"],"retain":false}}}]`
+
+	// Nobody can see that these sub-tasks are in the way, but they are.
+	_, level := secureDemo(ada, `{"name":"Secret","members":[]}`)
+	for _, key := range []string{"DEMO-3", "DEMO-4"} {
+		ada.want(204, "PUT", issuePath+"/"+key, `{"fields":{"security":{"id":"`+level+`"}}}`)
+	}
+	equal(t, "hidden sub-tasks", mei.carry("DEMO,4", "", "DEMO-2"), "hidden")
+	equal(t, "same level", mei.carry("DEMO,1", "", "DEMO-2"), "")
+
+	allow(ada, "2", "BROWSE_PROJECTS", "CREATE_ISSUES", "MOVE_ISSUES")
+	equal(t, "another type", mei.carry("DEMO,3", "", "DEMO-5"), "permission")
+	equal(t, "another summary", mei.carry("DEMO,1", replace, "DEMO-5"), "permission")
+	equal(t, "elsewhere", mei.carry("SHOP,1", replace, "DEMO-5"), "permission")
+	equal(t, "only moving", mei.carry("SHOP,1", "", "DEMO-5"), "")
+	equal(t, "its summary", mei.want(200, "GET", issuePath+"/DEMO-5", "").at("fields", "summary") != "Replaced", true)
+}
+
+func TestMoveFillsWhatIsLost(t *testing.T) {
+	t.Parallel()
+	s, ada, _, _ := newFamily(t)
+	shop := newShop(ada)
+	field := addField(ada, "select")
+	context, _, _ := addContext(ada, field, "Demo", projectID(ada, "DEMO"))
+	addContext(ada, field, "Shop", shop)
+	ada.want(200, "POST", fieldPath+"/"+field+"/context/"+context+"/option", `{"options":[{"value":"Blue"}]}`)
+	key := newTask(ada, "DEMO", "Task", `,"`+field+`":{"value":"Blue"}`)
+	choice := func() any { return ada.want(200, "GET", issuePath+"/"+key, "").at("fields", field) }
+	equal(t, "before", choice() != nil, true)
+	equal(t, "there", ada.carry("SHOP,1", "", key), "")
+	equal(t, "a choice that Shop doesn't have", choice(), nil)
+	equal(t, "back", ada.carry("DEMO,1", "", key), "")
+	equal(t, "the choice again", choice().(map[string]any)["value"], "Blue")
+
+	// Someone who can't be assigned there makes room for whoever can.
+	ada.want(204, "PUT", issuePath+"/DEMO-5", `{"fields":{"assignee":{"accountId":"`+s.mei+`"}}}`)
+	form := ada.want(200, "GET", "/rest/gidora/1/screens", "")
+	ada.want(204, "POST", "/rest/gidora/1/screens", fmt.Sprintf(`{"action":"update","version":%v,"id":"1","fields":[
+ {"key":"assignee","create":true,"edit":true,"page":true,"required":true},
+ {"key":"timetracking","create":true,"edit":true,"page":true,"required":true}]}`, form.at("version")))
+	fill := func(estimate string) string {
+		return `,"targetMandatoryFields":[{"fields":{"assignee":{"value":["` + s.ada + `"]},"timetracking":{"value":["` + estimate + `"]}}}]`
+	}
+	equal(t, "nothing given", ada.carry("SHOP,1", "", "DEMO-5"), "required")
+	equal(t, "no duration", ada.carry("SHOP,1", fill("soon"), "DEMO-5") != "", true)
+	ada.want(200, "PUT", projectPath+"/SHOP", `{"leadAccountId":"`+s.ada+`"}`)
+	equal(t, "given", ada.carry("SHOP,1", fill("2h"), "DEMO-5"), "")
+	got := ada.want(200, "GET", issuePath+"/DEMO-5", "")
+	equal(t, "assignee", got.at("fields", "assignee", "accountId"), s.ada)
+	equal(t, "estimate", got.at("fields", "timetracking", "originalEstimate"), "2h")
+	equal(t, "not on the form", ada.carry("SHOP,1", `,"targetMandatoryFields":[{"fields":{"labels":{"value":["a"]}}}]`, key) != "", true)
+}
+
+func TestPickerKnowsFormerKeys(t *testing.T) {
+	t.Parallel()
+	_, ada, _, _ := newFamily(t)
+	newShop(ada)
+	equal(t, "moved", ada.carry("SHOP,3", "", "DEMO-2"), "")
+	offered := func(more string) string {
+		got := ada.want(200, "GET", "/rest/api/3/issue/picker?query=SHOP&currentJQL=project%3DSHOP&currentIssueKey=DEMO-3"+more, "")
+		var keys []string
+		for _, section := range got.at("sections").([]any) {
+			for _, i := range section.(map[string]any)["issues"].([]any) {
+				keys = append(keys, i.(map[string]any)["key"].(string))
+			}
+		}
+		return strings.Join(keys, " ")
+	}
+	equal(t, "without itself", strings.Contains(offered(""), "SHOP-2"), false)
+	equal(t, "with its parent", strings.Contains(offered(""), "SHOP-1"), true)
+	equal(t, "without its parent", strings.Contains(offered("&showSubTaskParent=false"), "SHOP-1"), false)
 }
