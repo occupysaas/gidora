@@ -38,7 +38,12 @@ const people = computed(() => run.value?.people.filter((p) => matches(p.name + '
 const addresses = computed(() => edits(run.value?.people ?? []))
 const reviewed = ref(true)
 const count = computed(() => totals(run.value?.projects ?? []))
-const progress = computed(() => percent(count.value.issues, run.value?.projects.reduce((sum, p) => sum + p.estimate, 0) ?? 0))
+// Watchers and links take most of an import: Jira gives them for one issue at a time.
+const progress = computed(() => {
+  const all = run.value?.projects ?? []
+  const sum = (of: (p: Schemas['JiraProject']) => number) => all.reduce((total, p) => total + of(p), 0)
+  return step.value === 'importing' ? percent(sum(p => p.issues + 9 * p.complete), 10 * sum(p => p.estimate)) : percent(count.value.issues, sum(p => p.estimate))
+})
 const failed = ref('')
 const busy = ref(false)
 const wrong = ref<Record<string, string>>({})

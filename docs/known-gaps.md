@@ -81,7 +81,8 @@ English, German, French, Brazilian Portuguese and Hebrew are always complete. Th
   of a project. There are no default role members for future projects. Personal search columns stay in the browser.
 - Each person and [group](designs/p5-groups.md) has one role per project.
 - Administrators can manage other people's watches only through the API.
-- [Time tracking](designs/a9-time-tracking.md) uses five eight-hour days per week. The remaining
+- [Time tracking](designs/a9-time-tracking.md) uses five eight-hour days per week. Issues without work have a
+  time spent of `0m`, which Jira leaves out. The remaining
   estimate is shared even when the work entry is private. Sprint reports leave
   worklogs out. There are no worklog properties, alternative providers or bulk moves and deletes.
 - [Votes](designs/a12-issue-likes.md) are always enabled and frozen while an issue is resolved.
@@ -251,8 +252,8 @@ in English.
   file sizes and watch counts only. Review the default permission scheme, field names
   and choices before importing, including choices from restricted issues. Other projects
   get them too until you limit the fields.
-  Database copies contain original issue data. It was [tried with a real site](compat/observations/2026-12-27-import.md),
-  but only with 66 issues and one person. [History entries](designs/j7-import-links.md)
+  Database copies contain original issue data. It was [tried with a real site](compat/observations/2026-12-28-larger-import.md)
+  and 3,100 issues, but only one person. [History entries](designs/j7-import-links.md)
   about parents, links and work logs stay behind. Reading web links takes one request for each issue.
   The [import page](designs/j5-import-page.md) accepts only sites directly under
   atlassian.net. Enter the token again after a restart. Clearing the report

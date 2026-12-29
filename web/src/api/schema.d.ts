@@ -10496,6 +10496,8 @@ export interface components {
             reason: string;
             estimate: number;
             issues: number;
+            /** @description How many of the issues have their watchers, votes, web links and files. */
+            complete: number;
             files: number;
             accounts: number;
             done: boolean;
