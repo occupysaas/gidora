@@ -11877,6 +11877,13 @@ export interface components {
             active: boolean;
             id: string;
             secret?: string;
+            /** @description The program's own account, if it has one. */
+            accountId?: string;
+            /**
+             * Format: date-time
+             * @description Until when the previous secret works too.
+             */
+            oldSecretUntil?: string;
         };
         ProgramDetails: {
             name: string;
@@ -11885,6 +11892,8 @@ export interface components {
             scopes: string[];
             confidential: boolean;
             active: boolean;
+            /** @description Gives the program an account of its own, for the grant type client_credentials. Only for confidential programs. It can't be taken away again. Omit it to change nothing. */
+            ownAccount?: boolean;
         };
         ProgramGrant: {
             /** Format: int32 */
@@ -43047,7 +43056,10 @@ export interface operations {
     };
     renewProgramSecret: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Whether the previous secret works for another 24 hours. Otherwise it ends at once. */
+                keepOld?: boolean;
+            };
             header?: never;
             path: {
                 clientId: string;

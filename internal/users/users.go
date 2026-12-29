@@ -193,7 +193,7 @@ func (s *Service) findViewers(w http.ResponseWriter, r *http.Request, u auth.Use
 		return err
 	}
 	q := r.URL.Query()
-	return s.reply(w, r, u, matching+" AND u.account_id IN (SELECT project_viewers($7))"+issueReader,
+	return s.reply(w, r, u, matching+" AND NOT u.program AND u.account_id IN (SELECT project_viewers($7))"+issueReader,
 		q.Get("query"), q.Get("accountId"), u.Administrator, projectID, issueID)
 }
 

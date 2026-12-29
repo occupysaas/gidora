@@ -8,8 +8,8 @@ may request. Use HTTPS. A native program can use HTTP on 127.0.0.1 or
 [::1] with a port chosen when it starts. Keep the path and query identical.
 
 Choose confidential only for a program that can protect a secret on a
-server. Copy its secret when shown. Renewing it stops the old secret
-immediately. Editing, disabling or deleting the registration ends all
+server. Copy its secret when shown. When renewing it, choose whether the
+old secret stops immediately or works for another 24 hours. Editing, disabling or deleting the registration ends all
 access. A person can also revoke access from Account.
 
 ## Ask for access
@@ -58,10 +58,30 @@ start authorization again. Reusing a spent code or an old refresh token
 can revoke the entire grant. Revoking either token ends the grant too.
 After 90 idle days the person must authorize again.
 
+## An account of its own
+
+A build server or a script that runs at night shouldn't depend on a person's access. Check **Give the
+program an account of its own** when you add or edit a confidential program. It needs no return address then.
+Next, add its account to projects or groups as you add a person. Without a role it sees only what everyone
+sees. It can't sign in to the web app, become a server administrator or get email.
+
+```sh
+curl "$site/oauth/token" -u "$client:$secret" -d grant_type=client_credentials
+```
+
+The answer has an `access_token` for an hour and no refresh token. Ask again when it ends. Leave out `scope` to get all
+permissions of the program, or name fewer. Changes carry the program's name.
+
+To replace the secret without a break, renew it with **Keep the old secret working for 24 hours** and change it
+where the program runs. After a leak, renew it without that choice.
+
+Turning the program off ends its access and deactivates the account. Deleting it leaves the account deactivated,
+because issues can name it.
+
 ## Choose permissions
 
 Ask for the smallest set that works. Read and write are separate.
-The person must still have permission for each operation.
+The person, or the program's own account, must still have permission for each operation.
 
 | Scope | Use |
 | --- | --- |

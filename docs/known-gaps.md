@@ -231,7 +231,7 @@ in English.
   use the access of the person who allowed them. They support a subset of JQL, omit version
   events and skip deletions of restricted issues and comments. Failed bodies show current data.
   Neither kind reports bulk changes, also not those of `archiveIssuesAsync`.
-- [OAuth programs](oauth.md) use authorization codes with S256. Registration is manual. There is no app marketplace, dynamic registration or identity service for programs.
+- [OAuth programs](oauth.md) use authorization codes with S256, or an account of their own with a secret. Registration is manual. There is no app marketplace, dynamic registration or identity service for programs. A program's own account can't be a server administrator.
 - [Automation rules](automation.md) can run once a day on chosen weekdays for up to 100 issues.
   They can tell people and send signed web requests. They can't set request headers,
   write custom request bodies or look at what a field was before. Changes to many issues
@@ -258,8 +258,7 @@ in English.
   atlassian.net. Enter the token again after a restart. Clearing the report
   leaves imported records in place. Resume unfinished projects with the command
   if you cleared the report.
-- [Commits, builds and deployments](development.md) can't be searched, and nothing reacts to them. Access is always given by a
-  person, so a program has to keep a refresh token. It wasn't tried with a real code host.
+- [Commits, builds and deployments](development.md) can't be searched, and nothing reacts to them. It wasn't tried with a real code host.
 - The [archive](designs/a17-archive.md) has no export of archived issues, and `archiveIssuesAsync` takes up to 10,000 issues.
   The import from Jira doesn't mark anything as archived.
 

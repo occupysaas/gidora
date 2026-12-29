@@ -1,6 +1,6 @@
 import type { Schemas } from '../src/api/client'
 import { permissions, registeredReturn, validReturn } from '../src/account/programs.ts'
-import type { State } from './data.ts'
+import type { MockUser, State } from './data.ts'
 import { ApiError, notFound } from './errors.ts'
 import type { Handlers } from './handlers.ts'
 
@@ -18,13 +18,22 @@ function find(state: State, id?: string) {
   if (!program) throw notFound('Program')
   return program
 }
-function validate(body: Schemas['ProgramDetails']) {
+function validate(body: Schemas['ProgramDetails'], own = false) {
+  if (own && !body.confidential) throw new ApiError(400, '', { ownAccount: 'Only a confidential program can have an account.' })
   if (body.name?.includes('\0') || body.description?.includes('\0') || !body.name?.trim() || body.name.length > 100 || body.description.length > 1000 || !body.scopes?.length || new Set(body.scopes).size !== body.scopes.length || body.scopes.some((s) => !Object.keys(permissions).includes(s))) throw new ApiError(400)
-  if (!body.redirects?.length || body.redirects.length > 10 || new Set(body.redirects).size !== body.redirects.length || body.redirects.some((a) => !validReturn(a))) throw new ApiError(400, '', { redirects: 'Invalid address' })
+  const redirects = body.redirects ?? []
+  if ((!redirects.length && !own) || redirects.length > 10 || new Set(redirects).size !== redirects.length || redirects.some((a) => !validReturn(a))) throw new ApiError(400, '', { redirects: 'Invalid address' })
 }
 function end(state: State, id: string) {
   state.oauth.grants = state.oauth.grants.filter((g) => g.id !== id)
   state.oauth.revision++
+}
+/** Gives the program's own account its name and state. */
+function follow(state: State, p: Schemas['Program'], active: boolean) {
+  if (!p.accountId) return
+  let user = state.users.find((u) => u.accountId === p.accountId)
+  if (!user) state.users.push(user = { accountId: p.accountId, displayName: '', emailAddress: '', active } satisfies MockUser)
+  Object.assign(user, { displayName: p.name, active })
 }
 // The browser mock never issues program access tokens.
 function programOnly(): never {
@@ -41,30 +50,40 @@ export const programHandlers = {
   })),
   registerProgram({ state, body }) {
     const list = admin(state)
-    validate(body)
+    const { ownAccount, ...details } = body
+    validate(body, ownAccount)
     if (list.length >= 100) throw new ApiError(400)
-    const program = { ...body, id: String(state.nextId++) }
+    const id = String(state.nextId++)
+    const program = { ...details, id, ...(ownAccount && { accountId: 'program-' + id }) }
     list.push(program)
+    follow(state, program, program.active)
     return program.confidential ? { ...program, secret: crypto.randomUUID() } : program
   },
   editProgram({ state, params, body }) {
     admin(state)
     const p = find(state, params.clientId)
-    validate(body)
+    const { ownAccount, ...details } = body
+    if (p.accountId && ownAccount === false) throw new ApiError(400, '', { ownAccount: 'The account stays. Turn the program off instead.' })
+    validate(body, !!p.accountId || ownAccount)
     if (body.confidential !== p.confidential) throw notFound('Program')
     end(state, p.id)
-    return Object.assign(p, body)
+    if (ownAccount) p.accountId ??= 'program-' + p.id
+    Object.assign(p, details)
+    follow(state, p, p.active)
+    return p
   },
-  renewProgramSecret({ state, params }) {
+  renewProgramSecret({ state, params, query }) {
     admin(state)
     const p = find(state, params.clientId)
     if (!p.confidential) throw notFound('Program')
+    p.oldSecretUntil = query.get('keepOld') === 'true' ? new Date(Date.now() + 86400000).toISOString() : undefined
     return { ...p, secret: crypto.randomUUID() }
   },
   deleteProgram({ state, params }) {
     const list = admin(state)
     const p = find(state, params.clientId)
     end(state, p.id)
+    follow(state, p, false)
     list.splice(list.indexOf(p), 1)
     return undefined
   },
