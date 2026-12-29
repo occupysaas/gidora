@@ -21,6 +21,13 @@ export const nodes = (doc: Doc) => doc.content as unknown as Node[]
 /** Whether a link may be followed. Others could run a script. */
 export const isSafeLink = (href: unknown): href is string => typeof href === 'string' && /^(?:https?:\/\/|mailto:|tel:|\/(?![/\\])|#)/i.test(href)
 
+/** The direction of the first letter, or undefined if there is none. */
+export function textDirection(text: string): 'ltr' | 'rtl' | undefined {
+  const letter = /\p{L}/u.exec(text)?.[0]
+  if (letter) return /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u.test(letter) ? 'rtl' : 'ltr'
+}
+export const allText = (node: Node): string => (node.text ?? '') + (node.content ?? []).map(allText).join('')
+
 const inlineTypes = new Set(['text', 'hardBreak', 'mention', 'emoji', 'date', 'status', 'inlineCard', 'mediaInline'])
 /** Whether this kind of content sits inside a line of text. */
 export const isInline = (node: Node) => inlineTypes.has(node.type)

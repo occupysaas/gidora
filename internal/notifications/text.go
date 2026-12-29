@@ -54,12 +54,30 @@ func (p part) block(note string) string {
 		text = p.list(note)
 	case "listItem":
 		text = p.inside(note, "\n")
+	case "table":
+		text = p.table(note)
 	case "rule":
 		// A line between paragraphs has nothing to read, so it gets no note.
 	default:
 		text = p.words(note)
 	}
 	return strings.TrimSpace(text)
+}
+
+// table returns a line for each row that isn't empty, with " | " between its cells.
+func (p part) table(note string) string {
+	var rows []string
+	for _, row := range p.Content {
+		cells, filled := make([]string, len(row.Content)), false
+		for i, cell := range row.Content {
+			cells[i] = strings.Join(strings.Fields(cell.inside(note, "\n")), " ")
+			filled = filled || cells[i] != ""
+		}
+		if filled {
+			rows = append(rows, strings.TrimSpace(strings.Join(cells, " | ")))
+		}
+	}
+	return strings.Join(rows, "\n")
 }
 
 // list returns the items of p below each other. Each begins with a dash or

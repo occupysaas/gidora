@@ -137,8 +137,9 @@ English, German, French, Brazilian Portuguese and Hebrew are always complete. Th
   aren't shown. A new issue can only get them after it is created. Everyone who can see
   the issue finds them among its files, also those from a limited comment or from a text
   that was never saved.
-- The text editor has no tables. Text that contains something it
-  can't edit is shown but can't be changed in the web app.
+- [Tables](designs/w9-tables.md) in texts can't merge or split cells, and widths, colours and
+  row numbers that other programs set are kept but not shown. Text that contains something the
+  editor can't edit is shown but can't be changed in the web app.
 - [Mentions](designs/n4-mentions.md) of [groups](designs/n10-more-mentions.md) can't reach
   everyone: `gidora-users` can't be mentioned, and a group tells nobody when more than 50
   of its members can see the issue. Such a mention is saved without an error, as is one

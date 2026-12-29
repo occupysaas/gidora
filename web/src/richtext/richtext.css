@@ -85,7 +85,38 @@
   display: inline-block;
 }
 
+.rich-text .rich-table {
+  overflow-x: auto;
+}
+.rich-text table {
+  border-collapse: collapse;
+}
+.rich-text :is(th, td) {
+  /* So that the cursor finds an empty cell, and long text doesn't break after each letter. */
+  min-width: 5rem;
+  border: 1px solid var(--rule);
+  padding: 0.375rem 0.5rem;
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+.rich-text th {
+  background: var(--tag);
+  font-weight: 700;
+}
+
 /* The editor */
+/* The keyboard reaches only the editor as a whole, so that is what scrolls. */
+.rich-text.ProseMirror .rich-table {
+  overflow: visible;
+  /* Grows from the side where the page begins, or a table in the other direction couldn't be reached. */
+  width: max-content;
+  min-width: 100%;
+}
+.rich-text .selectedCell {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
 .rich-text.ProseMirror {
   position: relative;
   min-height: 8rem;

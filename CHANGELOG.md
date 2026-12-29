@@ -6,6 +6,7 @@
 - [Forgot your password?](docs/designs/l9-forgotten-password.md) on the sign-in page sends a link to set a new one, if [email](docs/email.md) is set up.
 - [A picture stands beside people's names](docs/designs/a27-peoples-pictures.md): the first letter, or the drawing that they chose in Account.
 - The dialogs of projects, issue types and priorities list all uploaded pictures and can delete them. Each can have 20.
+- [Tables](docs/designs/w9-tables.md) in descriptions and comments can be written, changed and pasted from a spreadsheet. Those from the API or an import are shown, with merged cells.
 - [An example program](docs/example-program.md) shows step by step how to sign people in and receive webhooks.
 
 ## 1.0.0-rc.3
