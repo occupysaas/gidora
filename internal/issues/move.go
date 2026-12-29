@@ -191,6 +191,10 @@ func movedField(id, kind string, v api.MovedFieldValue) (json.RawMessage, bool) 
 		switch {
 		case id == "labels":
 			value = texts
+		case id == "timetracking":
+			if value, ok = one(list, true); value != nil {
+				value = map[string]any{"originalEstimate": value}
+			}
 		case id == "components" || id == "versions" || id == "fixVersions" || kind == "multiselect":
 			value, ok = named("id")
 		case id == "security" && slices.Equal(texts, []string{"-1"}):
@@ -226,8 +230,17 @@ func moveOne(ctx context.Context, tx pgx.Tx, u auth.User, id int64, to destinati
 	if err := lockProjects(ctx, tx, u, before.projectID, to.Project); err != nil {
 		return err
 	}
-	if _, err := access.RequireOnIssue(ctx, tx, u.AccountID, before.projectID, id, access.MoveIssues); err != nil {
+	from, err := access.RequireOnIssue(ctx, tx, u.AccountID, before.projectID, id, access.MoveIssues)
+	if err != nil {
 		return err
+	}
+	// Within the project this is an edit, and so is replacing what is there.
+	replaces := false
+	for _, v := range to.Fields {
+		replaces = replaces || !v.Retain
+	}
+	if (before.projectID == to.Project || replaces) && !from.Can(access.EditIssues) {
+		return access.Forbidden
 	}
 	grants, err := access.Require(ctx, tx, u.AccountID, to.Project, access.CreateIssues)
 	var known *httpapi.Error
@@ -255,9 +268,8 @@ func moveOne(ctx context.Context, tx pgx.Tx, u auth.User, id int64, to destinati
 		return cannotMove("type")
 	}
 	leaving := before.projectID != to.Project
-	if leaving {
-		// The new project's roles could show u what they can't see here.
-		if err := before.refuseHidden(ctx, tx, u); err != nil {
+	if leaving || target.kind.Level != before.kind.Level {
+		if err := before.refuseHidden(ctx, tx, u, leaving); err != nil {
 			return err
 		}
 	}
@@ -283,6 +295,10 @@ func moveOne(ctx context.Context, tx pgx.Tx, u auth.User, id int64, to destinati
 	if err != nil || !leaving {
 		return err
 	}
+	follow := destination{Project: to.Project, Statuses: to.Statuses, Fields: map[string]movedValue{}}
+	if level, ok := to.Fields["security"]; ok {
+		follow.Fields["security"] = level
+	}
 	for _, sub := range below {
 		next := issue{id: sub.id, projectID: to.Project, offered: target.offered, parent: &id}
 		if next.kind, ok = metadata.FindType(target.offered, strconv.Itoa(sub.kind.ID), ""); !ok {
@@ -292,7 +308,7 @@ func moveOne(ctx context.Context, tx pgx.Tx, u auth.User, id int64, to destinati
 			}
 			next.kind = target.offered[n]
 		}
-		if _, err := relocate(ctx, tx, u, grants, sub, next, destination{Project: to.Project, Statuses: to.Statuses}, &moved); err != nil {
+		if _, err := relocate(ctx, tx, u, grants, sub, next, follow, &moved); err != nil {
 			return err
 		}
 	}
@@ -300,15 +316,16 @@ func moveOne(ctx context.Context, tx pgx.Tx, u auth.User, id int64, to destinati
 }
 
 // refuseHidden stops a move if u can't see all of the issue. A hidden epic below or
-// above doesn't come along, so it doesn't matter.
-func (i issue) refuseHidden(ctx context.Context, tx pgx.Tx, u auth.User) error {
+// above doesn't come along, so it doesn't matter. Comments and work do only when the
+// issue is leaving: the new project's roles could show them to u and to others.
+func (i issue) refuseHidden(ctx context.Context, tx pgx.Tx, u auth.User, leaving bool) error {
 	family := "(i.id = $1 OR i.parent_id = $1 AND " + Follows("i") + ")"
 	limited := func(table string) string {
 		return "EXISTS (SELECT 1 FROM " + table + " c JOIN issues i ON i.id = c.issue_id WHERE " + family + " AND " + access.VisibleIssue("i", "$2") + " AND NOT " + access.VisibleComment("c", "i", "$2") + ")"
 	}
 	var hidden bool
-	err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM issues i WHERE "+family+" AND NOT "+access.VisibleIssue("i", "$2")+") OR "+limited("comments")+" OR "+limited("worklogs"),
-		i.id, u.AccountID).Scan(&hidden)
+	err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM issues i WHERE "+family+" AND NOT "+access.VisibleIssue("i", "$2")+") OR $3 AND ("+limited("comments")+" OR "+limited("worklogs")+")",
+		i.id, u.AccountID, leaving).Scan(&hidden)
 	if err == nil && hidden {
 		return cannotMove("hidden")
 	}
@@ -381,6 +398,14 @@ func relocate(ctx context.Context, tx pgx.Tx, u auth.User, grants access.Grants,
 			in.Fields[id] = v.Value
 		}
 	}
+	if above == nil {
+		if err := i.checkGiven(ctx, tx, u, to.Fields); err != nil {
+			return i, err
+		}
+	}
+	if in.Fields["timetracking"] != nil && !grants.Can(access.EditIssues) {
+		return i, access.Forbidden
+	}
 	if err := invalid(i.apply(in, nil)); err != nil {
 		return i, err
 	}
@@ -402,20 +427,36 @@ func relocate(ctx context.Context, tx pgx.Tx, u auth.User, grants access.Grants,
 		return i, err
 	}
 	if leaving && i.assignee != nil {
-		can, err := i.canAssign(ctx, tx, u.AccountID, *i.assignee)
+		can, err := i.canStay(ctx, tx, u)
 		if err != nil {
 			return i, err
 		}
-		if can {
-			if can, err = i.canSee(ctx, tx, *i.assignee); err != nil {
-				return i, err
-			}
-		}
 		if !can {
-			if in.assigns() {
+			// Now there is room for the one that was given in case nobody is left.
+			i.assignee = nil
+			next, given := to.Fields["assignee"]
+			if given && !in.assigns() {
+				if err := invalid(i.apply(input{Fields: map[string]json.RawMessage{"assignee": next.Value}}, nil)); err != nil {
+					return i, err
+				}
+				if wrong, err := i.checkPeople(ctx, tx, before, u.AccountID, grants, true); err != nil {
+					return i, err
+				} else if err := invalid(wrong); err != nil {
+					return i, err
+				}
+				if can, err = i.canStay(ctx, tx, u); err != nil {
+					return i, err
+				}
+			}
+			if given && !can {
 				return i, httpapi.Invalid(map[string]string{"assignee": "Choose someone who can see this issue."})
 			}
-			i.assignee = nil
+		}
+		// u might have seen it only as its assignee.
+		if ok, err := i.canSee(ctx, tx, u.AccountID); err != nil {
+			return i, err
+		} else if !ok {
+			return i, cannotMove("security")
 		}
 	}
 	if err := i.moveStatus(ctx, tx, u, to, above != nil); err != nil {
@@ -449,7 +490,7 @@ func relocate(ctx context.Context, tx pgx.Tx, u auth.User, grants access.Grants,
 	if err := add(i.saveVersions(ctx, tx, before)); err != nil {
 		return i, err
 	}
-	if err := add(i.moveCustom(ctx, tx, u, custom)); err != nil {
+	if err := add(i.moveCustom(ctx, tx, u, before.projectID, custom)); err != nil {
 		return i, err
 	}
 	if above == nil {
@@ -510,9 +551,11 @@ func (i *issue) moveLevel(ctx context.Context, tx pgx.Tx, u auth.User, grants ac
 	had := i.level
 	kept := slices.ContainsFunc(all, func(l level) bool { return l.ID == had })
 	chosen, given := to.Fields["security"]
+	// For a sub-task the choice only counts if its own level is lost.
+	given = given && !(kept && (chosen.Retain || above != nil)) && (above == nil || had != "")
 	next := had
 	switch {
-	case given && (!kept || !chosen.Retain):
+	case given:
 		if !grants.Can(access.SetIssueSecurity) {
 			return access.Forbidden
 		}
@@ -521,7 +564,7 @@ func (i *issue) moveLevel(ctx context.Context, tx pgx.Tx, u auth.User, grants ac
 		}
 		next = i.level
 	case kept || !leaving:
-	case above != nil:
+	case above != nil && (had == "" || above.level != ""):
 		next = above.level
 	default:
 		n := slices.IndexFunc(all, func(l level) bool { return l.Usual })
@@ -594,12 +637,12 @@ func (i *issue) saveMoved(ctx context.Context, tx pgx.Tx, u auth.User, before is
 		i.rank = InitialRank(i.number)
 	}
 	err := tx.QueryRow(ctx, `UPDATE issues i SET project_id = $2, number = $3, rank = $4, sprint_id = $5, in_backlog = $6, parent_id = $7,
-			level_id = nullif($8::text, '')::bigint, type_id = $9, status_id = $10, priority_id = $11, summary = $12, description = $13,
+			level_id = nullif($8::text, '')::bigint, original_estimate = $19, remaining_estimate = $20, type_id = $9, status_id = $10, priority_id = $11, summary = $12, description = $13,
 			assignee_account_id = $14, reporter_account_id = $15, labels = $16, due_date = $17, updated_at = clock_timestamp()
 		FROM projects p WHERE p.id = $2 AND p.id IN (SELECT visible_projects($18)) AND i.id = $1 AND `+access.VisibleIssue("i", "$18")+`
 		RETURNING p.key, p.name`,
 		i.id, i.projectID, i.number, i.rank, i.sprint, i.inBacklog, i.parent, i.level, i.kind.ID, i.status.ID, i.priority.ID, i.summary, i.description,
-		i.assignee, i.reporter, i.labels, i.due, u.AccountID).Scan(&i.projectKey, &i.projectName)
+		i.assignee, i.reporter, i.labels, i.due, u.AccountID, i.original, i.remaining).Scan(&i.projectKey, &i.projectName)
 	if err != nil {
 		return err
 	}
@@ -612,10 +655,46 @@ func (i *issue) saveMoved(ctx context.Context, tx pgx.Tx, u auth.User, before is
 	return nil
 }
 
+// canStay tells whether the assignee can have the issue in the new project.
+func (i issue) canStay(ctx context.Context, tx pgx.Tx, u auth.User) (bool, error) {
+	if i.assignee == nil {
+		return true, nil
+	}
+	can, err := i.canAssign(ctx, tx, u.AccountID, *i.assignee)
+	if err != nil || !can {
+		return false, err
+	}
+	return i.canSee(ctx, tx, *i.assignee)
+}
+
+// checkGiven refuses values for fields that the form for new issues doesn't have.
+func (i issue) checkGiven(ctx context.Context, tx pgx.Tx, u auth.User, given map[string]movedValue) error {
+	if len(given) == 0 {
+		return nil
+	}
+	screen, err := fields.Form(ctx, tx, u.AccountID, i.projectID, i.kind.ID, "", operation(true))
+	if err != nil {
+		return err
+	}
+	wrong := map[string]string{}
+	for id := range given {
+		if id != "security" && id != "summary" && !slices.ContainsFunc(screen, func(f fields.ScreenField) bool { return f.Key == id && f.Create }) {
+			wrong[id] = "This field isn't on the form."
+		}
+	}
+	return invalid(wrong)
+}
+
 // moveCustom gives the values of custom fields that the move brings. A choice becomes
-// the one with the same text in the new project. Other values stay as they are, also
-// those of fields that the new project doesn't show.
-func (i issue) moveCustom(ctx context.Context, tx pgx.Tx, u auth.User, given map[string]movedValue) ([]Change, error) {
+// the one with the same text in the new project. One that isn't there is set aside
+// until the issue returns. Other values stay as they are, also those of fields that
+// the new project doesn't show.
+func (i issue) moveCustom(ctx context.Context, tx pgx.Tx, u auth.User, from int64, given map[string]movedValue) ([]Change, error) {
+	if from != i.projectID {
+		if err := i.returnChoices(ctx, tx, u); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := tx.Exec(ctx, `UPDATE custom_values v SET option_id = next.id
 		FROM issues i, custom_options old, custom_options next
 		WHERE i.id = $1 AND `+access.VisibleIssue("i", "$2")+` AND v.issue_id = i.id AND old.id = v.option_id
@@ -623,6 +702,16 @@ func (i issue) moveCustom(ctx context.Context, tx pgx.Tx, u auth.User, given map
 			AND next.context_id IN (SELECT c.id FROM field_scope(v.field_id, i.project_id) c WHERE cardinality(c.type_ids) = 0 OR i.type_id = ANY(c.type_ids))`,
 		i.id, u.AccountID); err != nil {
 		return nil, err
+	}
+	if from != i.projectID {
+		if _, err := tx.Exec(ctx, `WITH gone AS (DELETE FROM custom_values v USING issues i, custom_options o
+				WHERE i.id = $1 AND `+access.VisibleIssue("i", "$2")+` AND v.issue_id = i.id AND o.id = v.option_id AND `+fields.Exists("v.field_id", "i")+`
+				AND (o.context_id IS NULL OR o.context_id NOT IN (SELECT field_context(v.field_id, i.project_id, i.type_id)))
+				RETURNING v.issue_id, v.field_id, v.position, v.option_id)
+			INSERT INTO set_aside_choices (project_id, issue_id, field_id, position, option_id) SELECT $3, * FROM gone`,
+			i.id, u.AccountID, from); err != nil {
+			return nil, err
+		}
 	}
 	if len(given) == 0 {
 		return nil, nil
@@ -642,6 +731,17 @@ func (i issue) moveCustom(ctx context.Context, tx pgx.Tx, u auth.User, given map
 		return nil, err
 	}
 	return i.saveCustom(ctx, tx, u, changed)
+}
+
+// returnChoices gives back what was set aside when the issue left this project, if
+// the field didn't get a value since.
+func (i issue) returnChoices(ctx context.Context, tx pgx.Tx, u auth.User) error {
+	_, err := tx.Exec(ctx, `WITH back AS (DELETE FROM set_aside_choices s USING issues i
+			WHERE i.id = $1 AND `+access.VisibleIssue("i", "$2")+` AND s.issue_id = i.id AND s.project_id = i.project_id
+			RETURNING s.issue_id, s.field_id, s.position, s.option_id)
+		INSERT INTO custom_values (issue_id, field_id, position, option_id) SELECT * FROM back b
+			WHERE NOT EXISTS (SELECT 1 FROM custom_values v WHERE v.issue_id = b.issue_id AND v.field_id = b.field_id)`, i.id, u.AccountID)
+	return err
 }
 
 // checkRequired refuses an issue without a value that a new one would need.

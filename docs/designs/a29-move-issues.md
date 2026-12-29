@@ -11,11 +11,12 @@ and every link to it led nowhere useful.
 
 **One more kind of bulk change.** The published API moves issues with `submitBulkMove`, so there is
 one way for one issue and for a thousand. Each issue moves with its sub-tasks in one transaction.
-It moves completely or not at all, and the others go on. The same request inside one project changes types.
+It moves completely or not at all, and the others go on. The same request inside one project changes types. That is an edit, so it also needs `EDIT_ISSUES`.
 
 **Who can do it.** It needs the new permission `MOVE_ISSUES` in the old project and `CREATE_ISSUES`
 in the new one. When upgrading, everybody who has `DELETE_ISSUES` gets `MOVE_ISSUES`, since for the people of the
-old project a moved issue is as good as gone.
+old project a moved issue is as good as gone. Replacing a value that the issue already has (`retain: false`) needs
+`EDIT_ISSUES` in the old project too.
 
 **The issue stays the same one.** It keeps its ID, and so its links, files, comments, work, history,
 watchers and votes. Only its number is new. The old key leads to it everywhere: in addresses, the
@@ -34,15 +35,15 @@ together again afterwards. An epic can have hundreds of them, so taking them alo
 | Part | In the new project |
 | --- | --- |
 | Status | Kept if the workflow has it. Otherwise the chosen one, or the first with `inferStatusDefaults` |
-| Security level | Kept if the project has it. Otherwise its default. Without a default it has to be chosen |
+| Security level | Kept if the project has it. Otherwise its default. Without a default it has to be chosen. This goes for each sub-task too, unless its parent has a level there |
 | Components, versions | Those with the same name |
-| Choices of custom fields | Those with the same text. Other values stay stored, and are back when the issue returns |
-| Assignee | Removed if they can't be assigned or can't see the issue there |
+| Choices of custom fields | Those with the same text. Others are set aside, and are back when the issue returns. Values of fields that the project doesn't have stay stored |
+| Assignee | Removed if they can't be assigned or can't see the issue there. A given one takes their place |
 | Priority | Kept if offered, otherwise the default |
 | Sprint | Left |
 
 **Required fields** of the new project's form for new issues must have a value. A given value only fills empty
-ones, unless the request says `retain: false`.
+ones, unless the request says `retain: false`. Only fields on that form can be given. For time tracking the value is the original estimate.
 
 **Hidden parts stop a move.** If an issue has sub-tasks, comments or work that the person can't see, it stays,
 and the message says why. In the new project other people have the roles, so the move could reveal
