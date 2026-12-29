@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
-import { newIssue, open } from './helpers'
+import { newIssue, openLive } from './helpers'
 import { password } from './setup'
 
 const path = '/rest/gidora/1/notifications'
@@ -34,9 +34,9 @@ test('tabs and browsers agree without loading again', async ({ page, browser, ba
   const [list, second, elsewhere] = [await mei.context.newPage(), await mei.context.newPage(), await other.newPage()]
   let streams = 0
   mei.context.on('request', (request) => { if (request.url().endsWith('/rest/gidora/1/news')) streams++ })
-  await open(list, '/notifications')
-  await open(second, '/')
-  await open(elsewhere, '/')
+  await openLive(list, '/notifications')
+  await openLive(second, '/')
+  await openLive(elsewhere, '/')
   await expect(bell(second, 0)).toBeVisible()
   await expect.poll(() => streams).toBe(1)
 
@@ -67,8 +67,8 @@ test('tabs and browsers agree without loading again', async ({ page, browser, ba
 test('signing out in one tab ends the session in the others', async ({ page, browser, baseURL }) => {
   const mei = await newPerson(page.request, browser, baseURL!, await newIssue(page.request))
   const [first, second] = [await mei.context.newPage(), await mei.context.newPage()]
-  await open(first, '/account')
-  await open(second, '/projects')
+  await openLive(first, '/account')
+  await openLive(second, '/projects')
   await expect(bell(second, 0)).toBeVisible()
   await first.getByRole('button', { name: 'Sign out' }).click()
   await expect(first).toHaveURL(/\/sign-in/)
@@ -81,7 +81,7 @@ test('without a stream a tab asks each minute', async ({ page }) => {
   await page.route('**/rest/gidora/1/news', (route) => route.fulfill({ status: 429 }))
   let calls = 0
   await page.route(`**${path}/count`, (route) => route.fulfill({ json: { count: ++calls } }))
-  await open(page, '/')
+  await openLive(page, '/')
   await expect.poll(() => calls).toBeGreaterThan(0)
   await page.clock.runFor(1000)
   const before = calls

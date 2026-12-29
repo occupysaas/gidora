@@ -1,5 +1,5 @@
 import { expect as soon, test, type Page } from '@playwright/test'
-import { newIssue, open, paragraph, doc } from './helpers'
+import { newIssue, openLive, paragraph, doc } from './helpers'
 
 // A page that has just read rests for ten seconds, so a change can take that long.
 const expect = soon.configure({ timeout: 20_000 })
@@ -26,7 +26,7 @@ async function listening(page: Page, path: string) {
   // the first change here, and what the test does would have to wait.
   await page.waitForTimeout(1500)
   const stream = page.waitForResponse('**/rest/gidora/1/news')
-  await open(page, path)
+  await openLive(page, path)
   expect((await stream).status()).toBe(200)
 }
 
