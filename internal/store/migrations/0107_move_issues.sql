@@ -26,3 +26,17 @@ FROM permission_grants WHERE permission = 'DELETE_ISSUES';
 -- The parent that an issue had when a job to move issues began. The job can move
 -- both, one after the other, and then they belong together again.
 ALTER TABLE bulk_items ADD COLUMN parent_id bigint;
+
+-- Choices of an issue that its new project doesn't have. It gets them back when it
+-- returns to the project that it had them in.
+CREATE TABLE set_aside_choices (
+    project_id bigint NOT NULL REFERENCES projects ON DELETE CASCADE,
+    issue_id bigint NOT NULL REFERENCES issues ON DELETE CASCADE,
+    field_id bigint NOT NULL REFERENCES custom_fields ON DELETE CASCADE,
+    position integer NOT NULL,
+    option_id bigint NOT NULL REFERENCES custom_options ON DELETE CASCADE,
+    PRIMARY KEY (issue_id, project_id, field_id, position)
+);
+CREATE INDEX set_aside_choices_project_id ON set_aside_choices (project_id);
+CREATE INDEX set_aside_choices_field_id ON set_aside_choices (field_id);
+CREATE INDEX set_aside_choices_option_id ON set_aside_choices (option_id);

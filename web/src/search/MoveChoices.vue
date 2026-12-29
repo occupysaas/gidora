@@ -8,6 +8,7 @@ import { draftFor, encode, isPartField, type Custom, type Draft } from '../issue
 import { useNames } from '../issues/names'
 import { isBlank, type Doc } from '../richtext/doc'
 import AppButton from '../ui/AppButton.vue'
+import { seconds } from '../issues/duration'
 import FormField from '../ui/FormField.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import SearchInput from '../ui/SearchInput.vue'
@@ -15,7 +16,8 @@ import SelectInput from '../ui/SelectInput.vue'
 import { moved, settable } from './bulk'
 
 // Where selected issues go, and what the new project needs to know about them.
-type Issue = { id: string; fields: Record<string, any> }
+/** `below` has the security levels of its sub-tasks. */
+type Issue = { id: string; fields: Record<string, any>; below: string[] }
 type Kind = { id: string; name: string; subtask: boolean; statuses: Schemas['StatusDetails'][] }
 const props = defineProps<{ ids: string[] }>()
 const { t, locale } = useI18n()
@@ -41,11 +43,11 @@ const { signal } = controller
 onBeforeUnmount(() => controller.abort())
 
 async function read(ids: string[], fields: string[]) {
-  const all: Issue[] = []
+  const all: Omit<Issue, 'below'>[] = []
   for (let n = 0; n < ids.length; n += 100) {
     const { data } = await api.POST('/rest/api/3/issue/bulkfetch', { signal, body: { issueIdsOrKeys: ids.slice(n, n + 100), fields } })
     if (!data?.issues) throw new Error()
-    all.push(...data.issues as Issue[])
+    all.push(...data.issues as typeof all)
   }
   return all
 }
@@ -65,12 +67,15 @@ async function load(work: (current: () => boolean) => Promise<void>) {
   }
 }
 const start = () => load(async (current) => {
-  const [found, all] = await Promise.all([read(props.ids, ['issuetype', 'status', 'parent', 'project', 'security']), projects()])
+  const [found, all] = await Promise.all([read(props.ids, ['issuetype', 'status', 'parent', 'project', 'security', 'subtasks']), projects()])
+  const children = found.flatMap(i => (i.fields.subtasks ?? []) as { id: string }[]).map(c => c.id)
+  const levelOf = new Map((children.length ? await read(children, ['security']) : []).map(c => [c.id, c.fields.security?.id as string | undefined]))
   if (!current()) return
   if (!all) throw new Error()
   // Sub-tasks come with their parent, so nobody has to say where they go.
   const chosen = new Set(found.map(i => i.id))
   issues.value = found.filter(i => !i.fields.issuetype.subtask || !chosen.has(i.fields.parent?.id))
+    .map(i => ({ ...i, below: ((i.fields.subtasks ?? []) as { id: string }[]).map(c => levelOf.get(c.id) ?? '').filter(Boolean) }))
   const from = new Set(issues.value.map(i => i.fields.project.id))
   places.value = all.filter(p => from.size > 1 || !from.has(p.value))
 })
@@ -83,6 +88,7 @@ const goingTo = (target: string) => issues.value.filter(i => types[i.fields.issu
 
 const choose = () => load(async (current) => {
   kinds.value = []
+  members.value = []
   forms.value = {}
   errors.value = {}
   for (const list of [types, statuses, drafts, levels]) for (const key of Object.keys(list)) delete list[key]
@@ -130,20 +136,24 @@ const missing = computed(() => targets.value.flatMap((target) => {
 }))
 const empty = (i: Issue, f: Custom) => {
   const value = i.fields[f.key]
+  // Whoever can't be assigned there is removed.
+  if (f.key === 'assignee') return !members.value.some(m => m.value === value?.accountId)
+  if (f.key === 'timetracking') return !value?.originalEstimate && !value?.remainingEstimate
   if (isPartField(f.key)) return !(value as { name: string }[] ?? []).some(v => f.options.some(o => o.label.toLowerCase() === v.name.toLowerCase()))
   return value == null || value === '' || (Array.isArray(value) && !value.length) || (value.type === 'doc' && isBlank(value as Doc))
 }
 const asked = computed(() => targets.value.flatMap((target) => {
   const form = forms.value[target]
   if (!form) return []
-  return settable(form, t).filter(f => form.required.includes(f.key) && !['summary', 'issuetype', 'reporter', 'priority'].includes(f.key) && goingTo(target).some(i => empty(i, f)))
+  const estimate = { key: 'timetracking', name: t('work.originalEstimate'), kind: 'textfield', options: [] }
+  return [...settable(form, t), estimate].filter(f => form.required.includes(f.key) && !['summary', 'issuetype', 'reporter', 'priority'].includes(f.key) && goingTo(target).some(i => empty(i, f)))
     .map(field => ({ key: target + ':' + field.key, target, field }))
 }))
 const lostLevels = computed(() => targets.value.flatMap((target) => {
   const form = forms.value[target]
   const options = form?.security ?? []
   // With a level that new issues get, there is nothing to ask.
-  return form && !form.defaultLevel && goingTo(target).some(i => i.fields.security && !options.some(o => o.value === i.fields.security.id))
+  return form && !form.defaultLevel && goingTo(target).some(i => [i.fields.security?.id, ...i.below].some(level => level && !options.some(o => o.value === level)))
     ? [{ target, options, usual: options.find(o => o.value)?.value ?? '' }] : []
 }))
 watch([missing, asked, lostLevels], () => {
@@ -168,6 +178,7 @@ function plan() {
       const { value, error } = encode(field, drafts[key] ?? null, locale.value)
       const result = moved(field.key, value)
       if (error) errors.value[key] = t(error)
+      else if (field.key === 'timetracking' && value && seconds(String(value)) == null) errors.value[key] = t('work.invalid')
       else if (Array.isArray(result.value) ? !result.value.some(v => v.trim()) : isBlank(result.value as Doc)) errors.value[key] = t('screens.missing')
       fields[field.key] = result
     }

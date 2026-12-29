@@ -1,6 +1,6 @@
 import type { components } from '../src/api/schema'
 import { isBlank } from '../src/richtext/doc.ts'
-import { categoryOf, defaultPriorityOf, prioritiesOf, seesComment, seesIssue, typesOf, type Doc, type Flow, type MockIssue, type State } from './data.ts'
+import { categoryOf, defaultPriorityOf, prioritiesOf, securityOf, seesComment, seesIssue, typesOf, type Doc, type Flow, type MockIssue, type State } from './data.ts'
 import { ApiError, notFound } from './errors.ts'
 import type { Context, Handlers } from './handlers.ts'
 import { familyOf, levelOf } from './parents.ts'
@@ -20,10 +20,17 @@ const invalid = () => new ApiError(400, 'Choose issues and supply the values for
 /** Its message is the reason in the list of failures. */
 const cannot = (reason: string) => new ApiError(400, reason, { move: reason })
 
-export const lastNumber = (state: State, project: string) => Math.max(0, ...state.issues.flatMap(i => [
+const used = new WeakMap<State, Map<string, number>>()
+/** The highest number that a project gave. It stays after its issue is deleted. */
+export function lastNumber(state: State, project: string) {
+  if (!used.has(state)) used.set(state, new Map())
+  const known = used.get(state)!
+  known.set(project, Math.max(known.get(project) ?? 0, ...state.issues.flatMap(i => [
   ...(i.projectId === project ? [Number(i.key.split('-')[1])] : []),
   ...(i.former ?? []).filter(f => f.project === project).map(f => f.number),
-]))
+])))
+  return known.get(project)!
+}
 
 export function moveHandlers({ find, record, toTheEnd, submit, flowOf, required, setFields }: Tools) {
   /** A list of strings, as an edit takes the field. */
@@ -33,6 +40,7 @@ export function moveHandlers({ find, record, toTheEnd, submit, flowOf, required,
     if (!Array.isArray(list) || list.some(x => typeof x !== 'string')) throw invalid()
     const kind = state.fields.find(f => f.id === id)?.kind ?? ''
     if (id === 'labels') return list
+    if (id === 'timetracking') return { originalEstimate: list[0] }
     if (['components', 'versions', 'fixVersions'].includes(id) || kind === 'multiselect') return list.map(x => ({ id: x }))
     if (kind === 'multiuserpicker') return list.map(accountId => ({ accountId }))
     if (['assignee', 'reporter'].includes(id) || kind === 'userpicker') return { accountId: list[0] }
@@ -47,9 +55,13 @@ export function moveHandlers({ find, record, toTheEnd, submit, flowOf, required,
     const project = findProject(state, name)
     requireAccess(state, issue.projectId, 'MOVE_ISSUES', issue)
     if (!can(state, 'CREATE_ISSUES', project.id)) throw new ApiError(403)
+    const given = source.targetMandatoryFields?.flatMap(f => Object.entries(f?.fields ?? {})) ?? []
+    // Within the project this is an edit, and so is replacing what is there.
+    if ((issue.projectId === project.id || given.some(([, v]) => v.retain === false)) && !can(state, 'EDIT_ISSUES', issue.projectId, state.me, issue)) throw new ApiError(403)
     const level = levelOf(state, type!)
     const leaving = issue.projectId !== project.id
     const family = leaving ? familyOf(state, issue) : [issue]
+    if (level !== levelOf(state, issue.typeId) && familyOf(state, issue).some(i => !seesIssue(state, i))) throw cannot('hidden')
     if (family.some(i => !seesIssue(state, i) || i.comments.some(c => !seesComment(state, i, c)))) throw cannot('hidden')
     if (level !== levelOf(state, issue.typeId) && familyOf(state, issue).length > 1) throw cannot('type')
     const parent = find(state, above || issue.parent || '')
@@ -77,25 +89,40 @@ export function moveHandlers({ find, record, toTheEnd, submit, flowOf, required,
           else throw cannot('status')
         }
         if (leaving) {
+          const levels = securityOf(state, project.id)?.levels ?? []
+          const choice = given.find(([key]) => key === 'security')?.[1].value as string[] | undefined
+          const had = one.level
+          if (!levels.some(l => l.id === had)) {
+            const usual = levels.find(l => l.isDefault)?.id
+            if (choice && (!sub || had)) {
+              if (!can(state, 'SET_ISSUE_SECURITY', project.id)) throw new ApiError(403)
+              one.level = choice[0] === '-1' ? undefined : choice[0]
+              if (one.level && !levels.some(l => l.id === one.level)) throw cannot('security')
+            } else if (sub && (!had || issue.level)) one.level = issue.level
+            else if (had && !usual) throw cannot('security')
+            else one.level = usual
+          }
+          lastNumber(state, one.projectId)
           one.former = [...one.former ?? [], { project: one.projectId, number: Number(one.key.split('-')[1]) }]
           const back = one.former.find(f => f.project === project.id)
           one.former = one.former.filter(f => f !== back)
           one.key = `${project.key}-${back?.number ?? lastNumber(state, project.id) + 1}`
           one.projectId = project.id
           Object.assign(one, { sprintId: undefined, components: names(state.components, one.components), versions: names(state.versions, one.versions), fixVersions: names(state.versions, one.fixVersions) })
-          if (one.assignee && !can(state, 'ASSIGNABLE_USER', project.id, one.assignee)) one.assignee = null
+          if (one.assignee && !(can(state, 'ASSIGNABLE_USER', project.id, one.assignee) && seesIssue(state, one, one.assignee))) one.assignee = null
         }
         if (!prioritiesOf(state, project.id).some(p => p.id === one.priorityId)) one.priorityId = defaultPriorityOf(state, project.id).id
         one.inBacklog &&= categoryOf(state, one.statusId).key === 'new'
         one.updated = new Date().toISOString()
+        if (!seesIssue(state, one)) throw cannot('security')
       }
       issue.parent = fits ? parent.id : undefined
       const lacks = (key: string) => {
+        if (key === 'timetracking') return issue.original == null && issue.remaining == null
         const v = key.startsWith('customfield_') ? issue.custom?.[key]?.[0] : issue[key as keyof MockIssue]
         return v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && 'type' in v && v.type === 'doc' && isBlank(v as Doc))
       }
-      const given = source.targetMandatoryFields?.flatMap(f => Object.entries(f?.fields ?? {})) ?? []
-      const input = Object.fromEntries(given.filter(([key, v]) => v.retain === false || lacks(key)).map(([key, v]) => [key, value(state, key, v)]))
+      const input = Object.fromEntries(given.filter(([key, v]) => key !== 'security' && (v.retain === false || lacks(key))).map(([key, v]) => [key, value(state, key, v)]))
       if (Object.keys(input).length) setFields(state, issue, input)
       if (required(state, project.id, type!).some(lacks)) throw cannot('required')
     } catch (e) {
