@@ -120,6 +120,8 @@ export interface MockIssue {
   archived?: MockArchive
   notifications: MockNotification[]
   custom?: Record<string, unknown[]>
+  /** Choices that later projects don't have, by the project that it had them in. */
+  aside?: Record<string, Record<string, unknown[]>>
   rank?: number
   id: string
   key: string

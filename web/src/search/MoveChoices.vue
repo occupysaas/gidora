@@ -139,14 +139,19 @@ const empty = (i: Issue, f: Custom) => {
   // Whoever can't be assigned there is removed.
   if (f.key === 'assignee') return !members.value.some(m => m.value === value?.accountId)
   if (f.key === 'timetracking') return !value?.originalEstimate && !value?.remainingEstimate
-  if (isPartField(f.key)) return !(value as { name: string }[] ?? []).some(v => f.options.some(o => o.label.toLowerCase() === v.name.toLowerCase()))
+  const offered = (name: string) => f.options.some(o => o.label.toLowerCase() === name.toLowerCase())
+  if (isPartField(f.key)) return !(value as { name: string }[] ?? []).some(v => offered(v.name))
+  // A choice that the project lacks is set aside.
+  if (f.key.startsWith('customfield_') && ['select', 'multiselect'].includes(f.kind)) return ![value ?? []].flat().some((v: { value: string }) => offered(v.value))
   return value == null || value === '' || (Array.isArray(value) && !value.length) || (value.type === 'doc' && isBlank(value as Doc))
 }
 const asked = computed(() => targets.value.flatMap((target) => {
   const form = forms.value[target]
   if (!form) return []
   const estimate = { key: 'timetracking', name: t('work.originalEstimate'), kind: 'textfield', options: [] }
-  return [...settable(form, t), estimate].filter(f => form.required.includes(f.key) && !['summary', 'issuetype', 'reporter', 'priority'].includes(f.key) && goingTo(target).some(i => empty(i, f)))
+  return [...settable(form, t), estimate].filter(f => form.required.includes(f.key) && !['summary', 'issuetype', 'reporter', 'priority'].includes(f.key) && goingTo(target).some(i => empty(i, f)
+      // Levels can hide the issue from its assignee, and only the server knows.
+      || f.key === 'assignee' && form.security?.some(o => o.value)))
     .map(field => ({ key: target + ':' + field.key, target, field }))
 }))
 const lostLevels = computed(() => targets.value.flatMap((target) => {

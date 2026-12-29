@@ -1,5 +1,6 @@
 import type { components } from '../src/api/schema'
 import { isBlank } from '../src/richtext/doc.ts'
+import { contextFor, optionsOf } from './contexts.ts'
 import { categoryOf, defaultPriorityOf, prioritiesOf, securityOf, seesComment, seesIssue, typesOf, type Doc, type Flow, type MockIssue, type State } from './data.ts'
 import { ApiError, notFound } from './errors.ts'
 import type { Context, Handlers } from './handlers.ts'
@@ -30,6 +31,28 @@ export function lastNumber(state: State, project: string) {
   ...(i.former ?? []).filter(f => f.project === project).map(f => f.number),
 ])))
   return known.get(project)!
+}
+
+/** A choice becomes the one with the same text. Others are set aside until the issue returns. */
+function moveChoices(state: State, issue: MockIssue, from: string) {
+  const custom = { ...issue.custom }
+  const aside: Record<string, unknown[]> = {}
+  const back = issue.aside?.[issue.projectId] ?? {}
+  for (const f of state.fields.filter(f => ['select', 'multiselect'].includes(f.kind))) {
+    const context = contextFor(f, issue.projectId, issue.typeId)
+    if (!context) continue
+    const offered = optionsOf(f, context)
+    const had = custom[f.id] ?? []
+    const same = (id: unknown) => offered.find(o => o.id === id) ?? offered.find(o => o.value.toLowerCase() === f.options.find(x => x.id === id)?.value.toLowerCase())
+    aside[f.id] = had.filter(id => !same(id))
+    const kept = had.flatMap(id => same(id)?.id ?? [])
+    const all = f.kind === 'multiselect' || !kept.length ? [...new Set([...kept, ...back[f.id] ?? []])] : kept
+    if (all.length) custom[f.id] = all
+    else delete custom[f.id]
+  }
+  issue.custom = custom
+  issue.aside = { ...issue.aside, [from]: aside }
+  delete issue.aside[issue.projectId]
 }
 
 export function moveHandlers({ find, record, toTheEnd, submit, flowOf, required, setFields }: Tools) {
@@ -88,26 +111,31 @@ export function moveHandlers({ find, record, toTheEnd, submit, flowOf, required,
           else if (sub || source.inferStatusDefaults) one.statusId = first
           else throw cannot('status')
         }
+        const levels = securityOf(state, project.id)?.levels ?? []
+        const choice = given.find(([key]) => key === 'security')?.[1]
+        const had = one.level
+        const kept = levels.some(l => l.id === had)
+        if (choice && !(kept && (sub || choice.retain !== false)) && (!sub || had)) {
+          if (!can(state, 'SET_ISSUE_SECURITY', project.id)) throw new ApiError(403)
+          const [next] = choice.value as string[]
+          one.level = next === '-1' ? undefined : next
+          if (one.level && !levels.some(l => l.id === one.level)) throw cannot('security')
+        } else if (!kept && leaving) {
+          const usual = levels.find(l => l.isDefault)?.id
+          if (sub && (!had || issue.level)) one.level = issue.level
+          else if (had && !usual) throw cannot('security')
+          else one.level = usual
+        }
         if (leaving) {
-          const levels = securityOf(state, project.id)?.levels ?? []
-          const choice = given.find(([key]) => key === 'security')?.[1].value as string[] | undefined
-          const had = one.level
-          if (!levels.some(l => l.id === had)) {
-            const usual = levels.find(l => l.isDefault)?.id
-            if (choice && (!sub || had)) {
-              if (!can(state, 'SET_ISSUE_SECURITY', project.id)) throw new ApiError(403)
-              one.level = choice[0] === '-1' ? undefined : choice[0]
-              if (one.level && !levels.some(l => l.id === one.level)) throw cannot('security')
-            } else if (sub && (!had || issue.level)) one.level = issue.level
-            else if (had && !usual) throw cannot('security')
-            else one.level = usual
-          }
           lastNumber(state, one.projectId)
           one.former = [...one.former ?? [], { project: one.projectId, number: Number(one.key.split('-')[1]) }]
           const back = one.former.find(f => f.project === project.id)
           one.former = one.former.filter(f => f !== back)
           one.key = `${project.key}-${back?.number ?? lastNumber(state, project.id) + 1}`
+          const from = one.projectId
           one.projectId = project.id
+          lastNumber(state, project.id)
+          moveChoices(state, one, from)
           Object.assign(one, { sprintId: undefined, components: names(state.components, one.components), versions: names(state.versions, one.versions), fixVersions: names(state.versions, one.fixVersions) })
           if (one.assignee && !(can(state, 'ASSIGNABLE_USER', project.id, one.assignee) && seesIssue(state, one, one.assignee))) one.assignee = null
         }
@@ -126,7 +154,7 @@ export function moveHandlers({ find, record, toTheEnd, submit, flowOf, required,
       if (Object.keys(input).length) setFields(state, issue, input)
       if (required(state, project.id, type!).some(lacks)) throw cannot('required')
     } catch (e) {
-      family.forEach((one, n) => Object.assign(one, { former: undefined, parent: undefined }, before[n]))
+      family.forEach((one, n) => Object.assign(one, { former: undefined, parent: undefined, aside: undefined, level: undefined }, before[n]))
       throw e
     }
     for (const child of children) {
