@@ -251,8 +251,8 @@ in English.
   file sizes and watch counts only. Review the default permission scheme, field names
   and choices before importing, including choices from restricted issues. Other projects
   get them too until you limit the fields.
-  Database copies contain original issue data. It was [tried with a real site](compat/observations/2026-12-27-import.md),
-  but only with 66 issues and one person. [History entries](designs/j7-import-links.md)
+  Database copies contain original issue data. It was [tried with a real site](compat/observations/2026-12-28-larger-import.md)
+  and 3,100 issues, but only one person. [History entries](designs/j7-import-links.md)
   about parents, links and work logs stay behind. Reading web links takes one request for each issue.
   The [import page](designs/j5-import-page.md) accepts only sites directly under
   atlassian.net. Enter the token again after a restart. Clearing the report

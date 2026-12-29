@@ -1,6 +1,11 @@
 package server
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"github.com/occupysaas/gidora/internal/issues"
+)
 
 const logsPath = oneIssue + "/worklog"
 
@@ -61,6 +66,14 @@ func TestWorkSearchAndSync(t *testing.T) {
 	l.ada.want(201, "POST", issuePath, newIssueBody("Second"))
 	l.noam.want(201, "POST", issuePath+"/DEMO-2/worklog", `{"timeSpent":"10m","started":"2026-01-02T10:00:00Z"}`)
 	got := l.mei.want(201, "POST", logsPath, `{"timeSpent":"1d","started":"2026-01-01T10:00:00.000+0000","comment":`+mentioning()+`,"visibility":{"type":"group","value":"Team"}}`)
+	equal(t, "started", got.at("started"), "2026-01-01T10:00:00.000+0000")
+	if _, err := time.Parse(issues.TimeFormat, got.at("created").(string)); err != nil {
+		t.Error(err)
+	}
+	l.ada.want(201, "POST", issuePath, newIssueBody("Untouched"))
+	untouched := l.mei.want(200, "GET", issuePath+"/DEMO-3?fields=timetracking,timespent", "")
+	equal(t, "no work", len(untouched.at("fields", "timetracking").(map[string]any)), 0)
+	equal(t, "no time", untouched.at("fields", "timespent"), nil)
 	id := got.at("id").(string)
 	issue := got.at("issueId").(string)
 	for c, first := range map[*client]string{l.mei: "DEMO-1", l.lea: "DEMO-2"} {

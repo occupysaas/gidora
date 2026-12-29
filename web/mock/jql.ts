@@ -436,7 +436,7 @@ const fields = {
   assignee: ((_, i) => [i.assignee ?? 'empty']) as Values,
   reporter: ((_, i) => [i.reporter]) as Values,
   voter: ((state, i) => visibleVoters(state, i).map((u) => u.accountId).sort()) as Values,
-  timeSpent: ((s, i) => [String(tracking(s, i).timespent)]) as Values,
+  timeSpent: ((s, i) => [String(tracking(s, i).timespent ?? 0)]) as Values,
   originalEstimate: ((_, i) => i.original == null ? [] : [String(i.original)]) as Values,
   remainingEstimate: ((_, i) => i.remaining == null ? [] : [String(i.remaining)]) as Values,
   worklogDate: ((s, i) => visibleWork(s, i).map(w => new Date(w.started).toISOString().slice(0, 10))) as Values,

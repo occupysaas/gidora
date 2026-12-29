@@ -70,8 +70,11 @@ func readWork(ctx context.Context, db metadata.Querier, origin string, u auth.Us
 			return l, err
 		}
 		ids = append(ids, author, editor)
-		for _, at := range []*time.Time{l.Started, l.Created, l.Updated} {
+		// These replace what the generated type writes.
+		l.AdditionalProperties = map[string]any{}
+		for field, at := range map[string]*time.Time{"started": l.Started, "created": l.Created, "updated": l.Updated} {
 			*at = at.UTC()
+			l.AdditionalProperties[field] = at.Format(TimeFormat)
 		}
 		l.Self = new(origin + "/rest/api/3/issue/" + *l.IssueId + "/worklog/" + *l.Id)
 		l.TimeSpent = new(worktime.Format(*l.TimeSpentSeconds))

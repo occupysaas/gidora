@@ -25,3 +25,12 @@ fit on one page. One file is above Gidora's limit. The others are like those of 
 copies files, then repeat the command. Afterwards nothing may be missing or there twice.
 
 **Compare every issue.** Read both sides through their public APIs and compare each field, as in J6.
+
+**Several people only in the tests.** Jira sends invitations to real addresses and refuses made-up ones.
+Nobody was invited for this.
+
+**Still one request at a time.** Watchers and web links are slow because Jira has no operation for many
+issues. More requests at once would be faster, but would use up the site's limit for the people who
+work there. So the import shows how far it is instead.
+
+[What was observed](../compat/observations/2026-12-28-larger-import.md).

@@ -400,7 +400,7 @@ func (s *Service) writeFrom(r *http.Request, db metadata.Querier, viewer auth.Us
 			Security: i.security(origin), Summary: &i.summary, Project: &project, Issuetype: &kind, Status: &status, Priority: &priority,
 			Resolution: metadata.ResolutionAPI(i.resolution, origin), Reporter: person(i.reporter), Labels: &i.labels,
 			Created: &created, Updated: &updated, ClosedSprints: &[]api.Sprint{}, Issuelinks: linkEnds(linked, i.id, origin), Subtasks: &[]api.LinkedIssue{},
-			Timetracking: i.tracking(), Timeoriginalestimate: i.original, Timeestimate: i.remaining, Timespent: &i.spent,
+			Timetracking: i.tracking(), Timeoriginalestimate: i.original, Timeestimate: i.remaining, Timespent: i.worked(),
 			Votes:      new(i.voteSummary(origin, viewer)),
 			Components: componentsAPI(inComponents[i.id], origin),
 			Versions:   versionsAPI(inVersions[i.id].affected, origin), FixVersions: versionsAPI(inVersions[i.id].fixing, origin),
