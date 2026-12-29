@@ -187,7 +187,32 @@ its groups, and groups inside groups aren't supported.
 
 Signing in then no longer changes groups. Sessions still end after 12 hours.
 
-We haven't tested this with a real provider yet, and don't know if zeroauthy can send SCIM.
+### authentik
+
+We [test SCIM with authentik](designs/l10-scim-provider.md) 2026.11. zeroauthy can only receive
+SCIM, not send it. In authentik's admin interface:
+
+1. Create a group for those who may use Gidora, such as `Gidora`, and add them.
+2. Set up signing in with an application and an *OAuth2/OpenID* provider. authentik calls no address
+   verified, so nobody could sign in for the first time. If only administrators can set
+   addresses there, add a scope mapping for the scope `email` and use it in the provider
+   instead of the default one:
+
+   ```python
+   return {"email": request.user.email, "email_verified": True}
+   ```
+
+3. Create a provider of the type *SCIM* with the address and the token from Gidora. As group
+   filter, choose the groups that Gidora should get. Without one it gets all of them.
+4. Edit the application, and add the SCIM provider under *Backchannel Providers*.
+5. Bind the application to the group from step 1. Without that, everyone in authentik gets an
+   account in Gidora.
+
+> [!WARNING]
+> Taking someone out of the group from step 1 doesn't end their access at once. authentik
+> only notices when it compares everyone, which it does each hour. Someone who already had an
+> account there and joins the group waits as long. Saving the SCIM provider again starts a
+> comparison at once. To shut someone out, deactivate them in authentik. That arrives within seconds.
 
 ## Use several providers
 
