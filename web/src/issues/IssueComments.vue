@@ -3,6 +3,7 @@ import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { api, type Schemas } from '../api/client'
+import { usePart } from '../app/changes'
 import { useDates } from '../app/dates'
 import { focusInView, showMore } from '../app/focus'
 import PersonPicture from '../people/PersonPicture.vue'
@@ -34,7 +35,7 @@ const ruleMark = useRuleMark()
 const session = useSessionStore()
 const root = useTemplateRef<HTMLElement>('root')
 
-const { items, total, failed, load, drop } = usePaged<Comment>(async (startAt) => {
+const { items, total, failed, load, renew, drop } = usePaged<Comment>(async (startAt) => {
   const { data } = await api.GET(PATH, { params: { path: { issueIdOrKey: props.issue }, query: { startAt, maxResults: 50 } } })
   return data && { values: data.comments, total: data.total }
 })
@@ -95,6 +96,7 @@ function stopAdding() {
 }
 
 const editing = ref<string>()
+usePart(() => renew(() => !!editing.value || removing.value))
 async function edit(comment: Comment, body: Doc, visibility?: Schemas['Visibility']) {
   // The server keeps what isn't sent, and null opens the comment to everyone.
   const change = visibility === comment.visibility ? {} : { visibility: (visibility ?? null) as Schemas['Visibility'] }

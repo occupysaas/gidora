@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
+import { usePart } from '../app/changes'
 import { useDates } from '../app/dates'
 import { catchFocus, showMore, pageHeading } from '../app/focus'
 import AppButton from '../ui/AppButton.vue'
@@ -52,6 +53,20 @@ async function load() {
     }
   }
 }
+
+/** The newest again. Commits of later pages stay, after those that are new. */
+async function renew() {
+  const before = result.value
+  if (busy.value || !before) return
+  const { data } = await api.GET('/rest/gidora/1/issue/{issueIdOrKey}/development', {
+    params: { path: { issueIdOrKey: props.issue }, query: { startAt: 0 } },
+  }).catch(() => ({ data: undefined }))
+  if (!data || busy.value || result.value !== before) return
+  const known = new Set(data.commits.map((c) => c.url))
+  if (before.commits.length > data.commits.length) data.commits.push(...before.commits.filter((c) => !known.has(c.url)))
+  result.value = data
+}
+usePart(renew)
 
 async function retry() {
   await load()

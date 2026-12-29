@@ -30,6 +30,27 @@ export function usePaged<T>(fetchPage: (startAt: number) => Promise<{ values?: T
     } while (toEnd && items.value.length < total.value)
   }
 
+  /** Reads everything that is shown again, and new ones after it if the end is. Until
+   * then nothing changes, and neither if something else did or `held` says so. */
+  async function renew(held = () => false) {
+    const shown = items.value
+    if (!shown || failed.value) return
+    const mine = latest
+    const whole = shown.length >= total.value
+    let fresh: T[] = []
+    let count: number
+    do {
+      const page = await fetchPage(fresh.length).catch(() => undefined)
+      if (!page?.values) return
+      fresh = [...fresh, ...page.values]
+      count = page.total ?? 0
+      if (!page.values.length) break
+    } while (fresh.length < (whole ? count : Math.min(count, shown.length)))
+    if (mine !== latest || items.value !== shown || held()) return
+    items.value = fresh
+    total.value = count
+  }
+
   /** Takes out one that was deleted. Pages on their way would skip one now. */
   function drop(item: T) {
     latest++
@@ -37,5 +58,5 @@ export function usePaged<T>(fetchPage: (startAt: number) => Promise<{ values?: T
     total.value--
   }
 
-  return { items, total, failed, load, drop }
+  return { items, total, failed, load, renew, drop }
 }

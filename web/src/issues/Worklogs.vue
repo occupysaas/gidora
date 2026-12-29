@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
+import { usePart } from '../app/changes'
 import { readTime, useDates } from '../app/dates'
 import { catchFocus, focusError, showMore } from '../app/focus'
 import PersonPicture from '../people/PersonPicture.vue'
@@ -33,12 +34,13 @@ const session = useSessionStore()
 const path = '/rest/api/3/issue/{issueIdOrKey}/worklog'
 const one = `${path}/{id}` as const
 const root = useTemplateRef<HTMLElement>('root')
-const { items, total, failed, load } = usePaged<Work>(async startAt => {
+const { items, total, failed, load, renew } = usePaged<Work>(async startAt => {
   const { data, response } = await api.GET(path, { params: { path: { issueIdOrKey: props.issue }, query: { startAt, maxResults: 50 } } })
   if (response.status === 404) emit('changed')
   return data && { values: data.worklogs, total: data.total }
 })
 onMounted(() => load())
+usePart(() => renew(() => open.value))
 
 function allowed(action: string, entry: Work) {
   return props.can(action + '_ALL_WORKLOGS') || (entry.author?.accountId === session.user?.accountId && props.can(action + '_OWN_WORKLOGS'))

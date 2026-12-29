@@ -2,6 +2,7 @@
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
+import { usePart } from '../app/changes'
 import { focusError, showMore } from '../app/focus'
 import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
@@ -33,16 +34,16 @@ const children = computed<Child[]>(() => isEpic.value ? inEpic.value : props.fie
 const finished = computed(() => children.value.filter((c) => c.fields?.status?.statusCategory?.key === 'done').length)
 
 let latest = 0
+const read = async (nextPageToken?: string) => (await api.GET('/rest/software/1.0/epic/{epicIdOrKey}/issue', {
+  params: { path: { epicIdOrKey: props.issue } },
+  // The contract types fields as empty objects. Send their names.
+  querySerializer: () => String(new URLSearchParams({ maxResults: '50', fields: 'summary,status,issuetype', ...(nextPageToken && { nextPageToken }) })),
+})).data
 async function load(more = false) {
   const mine = ++latest
-  const nextPageToken = more ? next.value : undefined
   status.value = 'loading'
   try {
-    const { data } = await api.GET('/rest/software/1.0/epic/{epicIdOrKey}/issue', {
-      params: { path: { epicIdOrKey: props.issue } },
-      // The contract types fields as empty objects. Send their names.
-      querySerializer: () => String(new URLSearchParams({ maxResults: '50', fields: 'summary,status,issuetype', ...(nextPageToken && { nextPageToken }) })),
-    })
+    const data = await read(more ? next.value : undefined)
     if (mine !== latest) return
     if (!data?.issues) throw new Error()
     inEpic.value = (more ? inEpic.value : []).concat(data.issues as Child[])
@@ -52,6 +53,24 @@ async function load(more = false) {
     if (mine === latest) status.value = 'failed'
   }
 }
+/** The first page again, or what is shown if that is more. */
+async function renew() {
+  const before = inEpic.value
+  if (!isEpic.value || status.value !== 'ready') return
+  const mine = latest
+  let fresh: Child[] = []
+  let token: string | undefined
+  do {
+    const data = await read(token).catch(() => undefined)
+    if (!data?.issues) return
+    fresh = fresh.concat(data.issues as Child[])
+    token = data.isLast ? undefined : data.nextPageToken
+  } while (token && fresh.length < before.length)
+  if (mine !== latest) return
+  inEpic.value = fresh
+  next.value = token
+}
+usePart(renew)
 watch(isEpic, (epic) => {
   if (epic) void load()
 }, { immediate: true })
