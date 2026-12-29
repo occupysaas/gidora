@@ -71,6 +71,23 @@ test('a missing project and a failed request have different messages', async ({ 
   await expect(page.getByText(issue)).toBeVisible()
 })
 
+test('an issue can be created while the page still loads', async ({ page }) => {
+  const key = (await newIssue(page.request)).split('-')[0]!
+  let arrive = () => {}
+  const held = new Promise<void>((resolve) => { arrive = resolve })
+  await page.route('**/assets/BoardPage-*.js', async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto(`/board?project=${key}`, { waitUntil: 'commit' })
+  await page.getByRole('button', { name: 'Create issue' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  arrive()
+  await expect(page.locator('main li')).toHaveCount(1)
+  await expect(dialog).toBeVisible()
+})
+
 test('follows page tokens up to the last card', async ({ page }) => {
   const key = (await newIssue(page.request)).split('-')[0]!
   let requests = 0
