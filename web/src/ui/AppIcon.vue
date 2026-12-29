@@ -21,6 +21,15 @@ const paths = {
   numbers: 'M10 6h10M10 12h10M10 18h10M4 4l1-1v6M3 14c0-2 3-2 3 0 0 1-3 2-3 4h3',
   indent: 'M4 5h16M12 12h8M4 19h16M4 9l3 3-3 3',
   outdent: 'M4 5h16M12 12h8M4 19h16M7 9l-3 3 3 3',
+  table: 'M4 5h16v14H4zM4 10h16M4 14.5h16M12 5v14',
+  rowAbove: 'M4 13h16v7H4zM12 3v7M8.5 6.5h7',
+  rowBelow: 'M4 4h16v7H4zM12 14v7M8.5 17.5h7',
+  columnBefore: 'M13 4h7v16h-7zM3 12h7M6.5 8.5v7',
+  columnAfter: 'M4 4h7v16H4zM14 12h7M17.5 8.5v7',
+  headingRow: 'M4 4h16v16H4zM4 11h16M7.5 7.5h9',
+  headingColumn: 'M4 4h16v16H4zM11 4v16M7.5 7.5v9',
+  rowDelete: 'M4 4h16v7H4zM9 15l6 6M15 15l-6 6',
+  columnDelete: 'M4 4h7v16H4zM15 9l6 6M21 9l-6 6',
   quote: 'M5 5v14M10 8h10M10 12h10M10 16h6',
   at: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M16 8v5a2.500 2.500 0 0 0 5 0v-1a9 9 0 1 0-4 7.500',
   picture: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15 9h.01',
@@ -51,7 +60,7 @@ const paths = {
 }
 export type IconName = keyof typeof paths
 // These point along the line of text, so they turn around in Hebrew.
-const mirrored = new Set<IconName>(['bullets', 'indent', 'outdent', 'quote', 'arrow'])
+const mirrored = new Set<IconName>(['bullets', 'indent', 'outdent', 'quote', 'arrow', 'columnBefore', 'columnAfter', 'headingColumn', 'columnDelete'])
 defineProps<{ name: IconName }>()
 </script>
 

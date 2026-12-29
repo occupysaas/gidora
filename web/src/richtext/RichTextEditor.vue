@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { toggleMark } from 'prosemirror-commands'
 import { EditorState, NodeSelection, type Command } from 'prosemirror-state'
+import { isInTable } from 'prosemirror-tables'
 import { EditorView, type NodeView } from 'prosemirror-view'
 import { Fragment, Slice, type Node as EditorNode } from 'prosemirror-model'
 import { computed, getCurrentInstance, h, inject, onBeforeUnmount, onMounted, provide, ref, render, shallowRef, useTemplateRef, watch, watchEffect } from 'vue'
@@ -16,13 +17,15 @@ import IconButton from '../ui/IconButton.vue'
 import SelectInput from '../ui/SelectInput.vue'
 import TextInput from '../ui/TextInput.vue'
 import { fieldKey } from '../ui/field'
-import { around, asAddress, currentLink, currentStyle, hasMark, inCode, indent, insertPicture, outdent, plugins, goBelow, setLink, setStyle, startMention, toggleList, toggleQuote, typedMention } from './commands'
+import { addTable, around, asAddress, currentLink, currentStyle, hasMark, inCode, indent, insertBlock, outdent, plugins, goBelow, setLink, setStyle, startMention, toggleList, toggleQuote, typedMention } from './commands'
 import { inlineText, type Doc, type Node } from './doc'
 import MentionList from './MentionList.vue'
+import { useToolbar } from './toolbar'
 import { usePeople, type Person, type Place } from './people'
 import { newPicture, pictureId, picturesKey, pictureTypes } from './pictures'
 import PictureView from './PictureView.vue'
 import './richtext.css'
+import TableTools from './TableTools.vue'
 import { fromEditor, pictureNode, pictureOut, schema, toEditor } from './schema'
 
 // Edits a document. Use it inside a FormField, and only for a document that
@@ -147,7 +150,7 @@ const unasked = ref<number[]>([])
 const noted = ref(false)
 function show(id: string, place: { pos: number }) {
   const picture = pictureNode(newPicture(id))
-  const { tr, at } = insertPicture(state.value, place.pos, picture)
+  const { tr, at } = insertBlock(state.value, place.pos, picture)
   const empty = at < place.pos // the next one goes above the same empty line
   view!.dispatch(tr)
   if (!empty) place.pos = at + picture.nodeSize
@@ -333,6 +336,7 @@ const tools = computed<Tool[]>(() => {
     ...(canAdd.value ? [{ icon: 'picture' as const, label: t('editor.picture'), action: choosePictures }] : []),
     { icon: 'bullets', label: t('editor.bullets'), command: toggleList(n.bulletList!), pressed: list === n.bulletList },
     { icon: 'numbers', label: t('editor.numbers'), command: toggleList(n.orderedList!), pressed: list === n.orderedList },
+    { icon: 'table', label: t('editor.table'), command: addTable, disabled: !addTable(s) },
     { icon: 'outdent', label: t('editor.outdent'), command: outdent, disabled: !outdent(s) },
     { icon: 'indent', label: t('editor.indent'), command: indent, disabled: !indent(s) },
     { icon: 'quote', label: t('editor.quote'), command: toggleQuote, pressed: !!around(s, n.blockquote!) },
@@ -346,22 +350,7 @@ const styles = computed(() => [
   { value: 'code', label: t('editor.codeBlock') },
 ])
 
-// A toolbar is one stop for Tab. The arrow keys move inside it.
-const current = ref(0)
-function move(event: KeyboardEvent) {
-  const buttons = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('button')]
-  const forward = document.documentElement.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight'
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-  event.preventDefault()
-  const step = event.key === forward ? 1 : buttons.length - 1
-  let to = current.value
-  do to = (to + step) % buttons.length
-  while (buttons[to]!.disabled && to !== current.value)
-  current.value = to
-  buttons[to]!.focus()
-}
-// A disabled button can't take focus, so then the first other one is the stop.
-const stop = computed(() => (tools.value[current.value]?.disabled ? tools.value.findIndex((tool) => !tool.disabled) : current.value))
+const { current, stop, move } = useToolbar(tools)
 
 const linking = ref(false)
 const address = ref('')
@@ -416,6 +405,7 @@ function removeLink() {
         </div>
       </FormActions>
     </FormRow>
+    <TableTools v-if="isInTable(state)" :state="state" @run="run" />
     <div v-if="linking" ref="linkRow" class="border-b border-hair px-3 pt-2" @keydown.esc.stop.prevent="closeLink" @keydown.enter="($event.target as HTMLElement).tagName === 'INPUT' && ($event.preventDefault(), applyLink())">
       <FormRow>
         <FormField :label="t('editor.linkAddress')" :error="addressError"><TextInput v-model="address" dir="ltr" autocomplete="off" inputmode="url" /></FormField>

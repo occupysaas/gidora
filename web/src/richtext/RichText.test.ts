@@ -41,6 +41,13 @@ it('never loads pictures from other addresses', () => {
   }
 })
 
+it('shows tables, with merged cells and the direction of their text', () => {
+  const cell = (type: string, text: string, attrs?: object) => ({ type, attrs, content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] }) as Node
+  const root = show({ type: 'table', content: [{ type: 'tableRow', content: [cell('tableHeader', 'שם', { colspan: 2, background: 'red' })] }, { type: 'tableRow', content: [cell('tableCell', '1'), cell('tableCell', '2')] }] })
+  expect(root.querySelector('.rich-table')!.outerHTML).toContain('dir="rtl"')
+  expect(root.querySelector('table')!.innerHTML).toBe('<tbody><tr><th colspan="2"><p dir="auto">שם</p></th></tr><tr><td><p dir="auto">1</p></td><td><p dir="auto">2</p></td></tr></tbody>')
+})
+
 it('has a placeholder for what it does not know, and shows the rest', () => {
   const root = show({ type: 'table', content: [] }, { type: 'paragraph', content: [{ type: 'mention', attrs: { text: '@Ada' } }] })
   expect(root.textContent).toBe('This content can’t be shown here yet.@Ada')

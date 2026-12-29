@@ -4,9 +4,11 @@ import { InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingI
 import { keymap } from 'prosemirror-keymap'
 import type { MarkType, Node as EditorNode, NodeType } from 'prosemirror-model'
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirror-schema-list'
-import { TextSelection, type Command, type EditorState } from 'prosemirror-state'
+import { Plugin, Selection, TextSelection, type Command, type EditorState } from 'prosemirror-state'
+import { cellAround, CellSelection, goToNextCell, isInTable, nextCell, tableEditing } from 'prosemirror-tables'
 import { liftTarget } from 'prosemirror-transform'
-import { isSafeLink } from './doc'
+import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
+import { isSafeLink, textDirection } from './doc'
 import { schema } from './schema'
 
 const { nodes: n, marks: m } = schema
@@ -91,16 +93,16 @@ export const setLink = (href: string | null): Command => (state, dispatch) => {
   return true
 }
 
-/** Puts a picture below the line at `pos`, or in the place of an empty one. What
- * is selected stays selected. */
-export function insertPicture(state: EditorState, pos: number, picture: EditorNode) {
+/** Puts a picture or table below the line at `pos`, or in the place of an empty one.
+ * What is selected stays selected. */
+export function insertBlock(state: EditorState, pos: number, block: EditorNode) {
   const $pos = state.doc.resolve(pos)
   let at = pos
   if ($pos.parent.type === n.paragraph && !$pos.parent.content.size) at = $pos.before()
-  else for (let depth = $pos.depth; depth > 0 && !$pos.node(depth).canReplaceWith($pos.indexAfter(depth), $pos.indexAfter(depth), picture.type); depth--) at = $pos.after(depth)
-  const tr = state.tr.insert(at, picture)
+  else for (let depth = $pos.depth; depth > 0 && !$pos.node(depth).canReplaceWith($pos.indexAfter(depth), $pos.indexAfter(depth), block.type); depth--) at = $pos.after(depth)
+  const tr = state.tr.insert(at, block)
   // A line to go on writing. It isn't saved if it stays empty.
-  if (tr.doc.lastChild!.type === picture.type) tr.insert(tr.doc.content.size, n.paragraph!.create())
+  if (tr.doc.lastChild!.type === block.type) tr.insert(tr.doc.content.size, n.paragraph!.create())
   return { tr, at }
 }
 
@@ -112,6 +114,64 @@ export function goBelow(state: EditorState, pos: number) {
   if (!state.doc.nodeAt(after)?.isTextblock) tr.insert(after, n.paragraph!.create())
   return tr.setSelection(TextSelection.create(tr.doc, after + 1 + tr.doc.nodeAt(after)!.content.size)).scrollIntoView()
 }
+
+/** Adds a table of three by three with headings, and goes to its first cell. */
+export const addTable: Command = (state, dispatch) => {
+  if (isInTable(state) || inCode(state)) return false
+  const row = (type: NodeType) => n.tableRow!.create(null, [0, 1, 2].map(() => type.createAndFill()!))
+  const { tr, at } = insertBlock(state, state.selection.to, n.table!.create(null, [row(n.tableHeader!), row(n.tableCell!), row(n.tableCell!)]))
+  dispatch?.(tr.setSelection(Selection.near(tr.doc.resolve(at), 1)).scrollIntoView())
+  return true
+}
+
+/** Left and right in a table, by what the person sees. The package goes by the order of the text. */
+export function besideCell(view: EditorView, event: KeyboardEvent): boolean {
+  if (event.ctrlKey || event.metaKey || event.altKey) return false
+  const { state } = view
+  const { selection: s, doc } = state
+  const right = event.key === 'ArrowRight'
+  const $cell = s instanceof CellSelection ? s.$headCell : s instanceof TextSelection && (event.shiftKey || s.empty) ? cellAround(s.$head) : null
+  if (!$cell) return false
+  const cell = $cell.nodeAfter!
+  if (!(s instanceof CellSelection)) {
+    const first = Selection.near(doc.resolve($cell.pos + 1), 1).from
+    const last = Selection.near(doc.resolve($cell.pos + cell.nodeSize - 1), -1).to
+    if ((s.head !== first && s.head !== last) || !view.endOfTextblock(right ? 'right' : 'left')) return false
+  }
+  const table = view.nodeDOM($cell.before(-1)) as HTMLElement
+  const forward = right === (getComputedStyle(table).direction !== 'rtl')
+  if (event.shiftKey) {
+    const $next = nextCell($cell, 'horiz', forward ? 1 : -1)
+    if ($next) view.dispatch(state.tr.setSelection(new CellSelection(s instanceof CellSelection ? s.$anchorCell : $cell, $next)).scrollIntoView())
+    return !!$next
+  }
+  const next = forward ? Selection.near(doc.resolve($cell.pos + cell.nodeSize), 1) : Selection.near(doc.resolve($cell.pos), -1)
+  view.dispatch(state.tr.setSelection(next).scrollIntoView())
+  return true
+}
+
+function tables() {
+  const plugin = tableEditing()
+  const others = plugin.props.handleKeyDown!
+  plugin.props.handleKeyDown = function (view, event) {
+    return event.key === 'ArrowLeft' || event.key === 'ArrowRight' ? besideCell(view, event) : others.call(this, view, event)
+  }
+  return plugin
+}
+
+/** Lets the columns follow the direction of the text, also while it is written. */
+const directions = new Plugin({
+  props: {
+    decorations(state) {
+      const found: Decoration[] = []
+      state.doc.descendants((node, pos) => {
+        const dir = node.type === n.table && textDirection(node.textContent)
+        if (dir) found.push(Decoration.node(pos, pos + node.nodeSize, { dir }))
+      })
+      return DecorationSet.create(state.doc, found)
+    },
+  },
+})
 
 /** The name that is being typed after an @, and where that starts. */
 export function typedMention(state: EditorState) {
@@ -199,8 +259,12 @@ const rules = inputRules({
 
 export const plugins = [
   rules,
+  directions,
   history(),
   keymap({
+    // Beyond the last cell, Tab leaves the editor.
+    Tab: goToNextCell(1),
+    'Shift-Tab': goToNextCell(-1),
     'Mod-z': undo,
     'Shift-Mod-z': redo,
     'Mod-y': redo,
@@ -213,5 +277,6 @@ export const plugins = [
     'Shift-Enter': lineBreak,
     Enter: chainCommands(leaveCode, splitListItem(n.listItem!)),
   }),
+  tables(),
   keymap(baseKeymap),
 ]
