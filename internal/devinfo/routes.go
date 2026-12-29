@@ -60,7 +60,7 @@ func Routes(mux *http.ServeMux, accounts *auth.Service) {
 					}
 				}
 				// The grant might have ended while we were reading the body.
-				if err := u.LockProgram(ctx, tx); err != nil {
+				if err := u.LockProgram(ctx, tx, "send:gidora-development"); err != nil {
 					return err
 				}
 				if r.Method == "POST" {

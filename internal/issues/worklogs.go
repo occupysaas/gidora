@@ -92,7 +92,7 @@ func readWork(ctx context.Context, db metadata.Querier, origin string, u auth.Us
 	}
 	person := func(id string) *api.UserDetails {
 		p := people[id].API(origin, u)
-		return &api.UserDetails{AccountId: p.AccountId, DisplayName: p.DisplayName, Active: p.Active, Self: p.Self, AccountType: new("atlassian"), TimeZone: p.TimeZone, EmailAddress: p.EmailAddress}
+		return &api.UserDetails{AccountId: p.AccountId, DisplayName: p.DisplayName, Active: p.Active, Self: p.Self, AccountType: (*string)(p.AccountType), TimeZone: p.TimeZone, EmailAddress: p.EmailAddress}
 	}
 	for n := range logs {
 		logs[n].Author = person(ids[2*n])

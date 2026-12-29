@@ -19,11 +19,11 @@ const MostTold = 50
 const Mentionable = `project_groups pg JOIN groups g ON g.id = pg.group_id AND g.built_in IS DISTINCT FROM 'everyone'`
 
 // TooLarge is SQL for whether a mention of the group g would tell more people
-// than MostTold. seeing is the condition on a member m to count: that they can
+// than MostTold, not counting programs, which are never told. seeing is the condition on a member m to count: that they can
 // see the text. It stops counting after one too many, and takes only SQL from
 // the caller.
 func TooLarge(seeing string) string {
-	return fmt.Sprintf(`((SELECT count(*) FROM (SELECT 1 FROM group_people m WHERE m.group_id = g.id AND %s LIMIT %d) few) > %d)`,
+	return fmt.Sprintf(`((SELECT count(*) FROM (SELECT 1 FROM group_people m WHERE m.group_id = g.id AND NOT (SELECT program FROM users WHERE account_id = m.account_id) AND %s LIMIT %d) few) > %d)`,
 		seeing, MostTold+1, MostTold)
 }
 

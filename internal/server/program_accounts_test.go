@@ -159,6 +159,11 @@ func TestProgramAccountWebhooks(t *testing.T) {
 	equal(t, "webhooks", hooks(), 1)
 	h.ada.want(200, "PUT", appPrograms+"/"+made.at("id").(string), strings.Replace(body, "Build server", "Builder", 1))
 	equal(t, "webhooks after a new name", hooks(), 1)
+	// Losing the permission ends them for good.
+	id := made.at("id").(string)
+	h.ada.want(200, "PUT", appPrograms+"/"+id, strings.Replace(body, `"manage:jira-webhook"`, `"write:jira-work"`, 1))
+	h.ada.want(200, "PUT", appPrograms+"/"+id, body)
+	equal(t, "webhooks after losing the permission", hooks(), 0)
 }
 
 // A build server needs no person: its account sees the issue, and that is enough.
@@ -167,6 +172,8 @@ func TestProgramAccountDevelopment(t *testing.T) {
 	ada.want(201, "POST", issuePath, newIssueBody("Built"))
 	made := ada.want(201, "POST", appPrograms, strings.Replace(ownProgram, "write:jira-work", "send:gidora-development", 1))
 	program := s.asProgram(s.ownToken(200, made.at("id").(string), made.at("secret").(string)))
+	log := ada.want(201, "POST", issuePath+"/DEMO-1/worklog", `{"timeSpent":"10m"}`)
+	equal(t, "a person's work", log.at("author", "accountType"), any("atlassian"))
 	builds := func() int { return len(ada.want(200, "GET", development, "").at("builds").([]any)) }
 	program.want(202, "POST", buildPath+"bulk", buildData)
 	equal(t, "builds before it is a member", builds(), 0)
