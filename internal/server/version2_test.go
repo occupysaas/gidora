@@ -18,6 +18,8 @@ func TestVersion2(t *testing.T) {
 
 	mei.want(201, "POST", v2+"/issue", `{"update":{},"fields":{"project":{"key":"DEMO"},"issuetype":{"name":"Bug"},"summary":"One",
 		"description":"First *line*\r\nsecond\n\nNext\n\n"}}`)
+	equal(t, "version 2 issue", mei.want(200, "GET", v2+"/issue/DEMO-1", "").at("fields", "summary"), "One")
+	noam.want(404, "GET", v2+"/issue/DEMO-1", "")
 	content := func(at ...any) any {
 		return mei.want(200, "GET", issuePath+"/DEMO-1", "").at(append([]any{"fields", "description"}, at...)...)
 	}
@@ -27,6 +29,7 @@ func TestVersion2(t *testing.T) {
 	equal(t, "second paragraph", content("content", 1, "content", 0, "text"), "Next")
 
 	const issue = v2 + "/issue/DEMO-1"
+	const worklog = issue + "/worklog"
 	mei.want(204, "PUT", issue, `{"update":{"summary":[{"set":"Two"}]},"fields":{"parent":{}}}`)
 	equal(t, "text that wasn't sent", content("content", 1, "content", 0, "text"), "Next")
 	mei.want(204, "PUT", issue, `{"update":{"description":[{"set":"New"}]},"fields":{"parent":{}}}`)
@@ -52,14 +55,22 @@ func TestVersion2(t *testing.T) {
 	mei.want(204, "POST", issue+"/transitions", `{"update":{},"fields":{},"transition":{"id":"2","name":"In Progress"}}`)
 	equal(t, "status", mei.want(200, "GET", issuePath+"/DEMO-1", "").at("fields", "status", "name"), "In Progress")
 
+	entry := mei.want(201, "POST", worklog, `{"timeSpent":"1h 30m","comment":"Checked *logs*\r\nnext"}`)
+	equal(t, "worklog seconds", entry.at("timeSpentSeconds"), 5400.0)
+	equal(t, "worklog text", entry.at("comment", "content", 0, "content", 0, "text"), "Checked *logs*")
+	equal(t, "worklog line", entry.at("comment", "content", 0, "content", 2, "text"), "next")
+	mei.want(201, "POST", worklog, `{"timeSpent":"30m","comment":""}`)
+
 	// The same rules about who may do what.
 	noam.want(404, "PUT", issue, `{"fields":{"summary":"x"}}`)
 	noam.want(404, "POST", issue+"/comment", `{"body":"x"}`)
+	noam.want(404, "POST", worklog, `{"timeSpent":"1h"}`)
 	noam.want(404, "DELETE", issue, "")
 	ada.want(204, "PUT", "/rest/gidora/1/project/DEMO/member/"+s.mei+"?role=Viewer", "")
 	mei.want(403, "PUT", issue, `{"fields":{"summary":"x"}}`)
 	mei.want(403, "POST", issue+"/comment", `{"body":"x"}`)
 	mei.want(403, "DELETE", issue, "")
+	mei.want(403, "POST", worklog, `{"timeSpent":"1h"}`)
 	s.anonymous().want(401, "PUT", issue, `{"fields":{"summary":"x"}}`)
 	ada.want(204, "DELETE", issue, "")
 }

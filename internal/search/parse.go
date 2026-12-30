@@ -125,7 +125,7 @@ func clause(e *jql.Expr) any {
 				arguments = append(arguments, v.Project)
 			}
 			values = append(values, api.FunctionOperand{Function: v.Text, Arguments: arguments})
-		case jql.Sprints:
+		case jql.Sprints, jql.StartOf:
 			values = append(values, api.FunctionOperand{Function: strings.TrimSuffix(v.Text, "()"), Arguments: []string{}})
 		default:
 			values = append(values, api.ValueOperand{Value: v.Text})

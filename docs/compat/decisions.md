@@ -117,7 +117,7 @@ from them on purpose. Newest last.
 | Board and backlog moves | Members and Administrators may move issues. Only issues with a status in the To Do category may enter the backlog. Refuse the whole batch with 400 for others. | Keep active and finished work visible. |
 | Board and backlog moves | Keep rank unless given a B2 anchor in the same project. Apply B2 validation and mixed 207 results. Hidden and missing boards or issues give 404 even for the board move. | One project order and one privacy rule. |
 | Moves and transitions | A status change puts the issue on the board. A real location change updates the issue and records `location` (Board or Backlog) alongside any status change. | Preserve status on moves and keep one history entry per save. |
-| Version 2 | Only the operations that jira-cli needs work under `/rest/api/2/`: `serverInfo`, `myself`, `field`, `project`, `issue/createmeta`, and creating, editing, moving, commenting on and deleting an issue. They aren't in the contract. | [jira-cli](clients.md) can't start without them. New clients should use version 3. |
+| Version 2 | Only the operations that jira-cli needs work under `/rest/api/2/`: `serverInfo`, `myself`, `field`, `project`, `issue/createmeta`, reading, creating, editing, moving, commenting on and deleting an issue, and adding a worklog. They aren't in the contract. | [jira-cli](clients.md) can't start without them. New clients should use version 3. |
 | Version 2 rich text | A string becomes paragraphs and line breaks. Wiki markup stays as it was typed. Answers are in the version 3 format. | Nothing is lost, and no second text format has to be kept up. |
 | Version 2 edits and comments | An empty `parent` and the mark of a public comment (`sd.public.comment` with `internal` false) are ignored. An internal comment is refused. | jira-cli always sends them. An internal comment would be shown to too many people. |
 | Version 2 `issue/createmeta` | Only `projectKeys` and `expand` have an effect. | Clients choose from the types that each project lists. |
@@ -905,3 +905,12 @@ from them on purpose. Newest last.
 | Project types (A16) | The only type is `software`. `getProjectTypeByKey` answers 404 for any other key, and the accessible lists need a sign-in. | Gidora has one kind of project. |
 | `validateProjectKey`, `getValidProjectKey`, `getValidProjectName` (A16) | A key is taken when any project outside the trash has it, or had it before a change of key, because keys are unique. A name counts as taken only for a project the caller can see. | Names may repeat, and checking them against hidden projects would tell that those exist. |
 | `getRecent` (A16) | Only projects opened in the web app count, at most once every five minutes. The newest 20 are kept, and those the person can no longer see are left out. | Programs read projects all the time without opening them. |
+
+### A28. More commands of jira-cli
+
+| Operation | Decision | Reason |
+| --- | --- | --- |
+| Comments in an issue (A28) | `fields.comment` is included when named or with `*all`. It holds every comment the reader can see, oldest first, in the shape of `getComments`, with `startAt` 0 and `maxResults` and `total` equal to the number of comments. Hidden comments are left out of the list and the counts. | jira-cli reads comments from the issue for `issue view --comments`. The counts must not tell of hidden comments. |
+| Date functions (A28) | `startOfDay()`, `startOfWeek()`, `startOfMonth()` and `startOfYear()` take no arguments yet. They work on `created`, `updated`, `duedate`, `worklogDate` and custom date fields, with `=`, `!=`, `<`, `<=`, `>` and `>=`. They use UTC, and a week starts on Monday. | jira-cli writes these functions for the date words of `issue list`. Gidora uses ISO dates and has no time zone setting. |
+| Version 2 worklogs (A28) | A plain-text `comment` becomes rich text, and an empty one becomes null. Other worklog fields are checked as in version 3. | jira-cli writes worklog comments as text in version 2. |
+| Deprecated epic issues (A28) | `getIssuesForEpic` is not answered, so `jira epic list EPIC-KEY` stays missing. `jira epic list`, `epic add`, `epic remove`, `sprint add` and `sprint close` work. | Gidora answers the replacement `getIssuesForEpicJSIS` and leaves deprecated operations out. |

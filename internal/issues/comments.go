@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -11,6 +12,7 @@ import (
 	"github.com/occupysaas/gidora/internal/auth"
 	"github.com/occupysaas/gidora/internal/events"
 	"github.com/occupysaas/gidora/internal/httpapi"
+	"github.com/occupysaas/gidora/internal/metadata"
 )
 
 // NewComment is what a request says about a comment to add or change.
@@ -213,4 +215,13 @@ func SameVisibility(sent, has Visibility) bool {
 		return sent.Type == has.Type && has.Value == ""
 	}
 	return sent.Type == has.Type && (sent.Value == "" || strings.EqualFold(sent.Value, has.Value)) && (id == "" || strings.EqualFold(id, hasID))
+}
+
+// commentFields returns the "comment" field of these issues for viewer. The
+// caller says whether the request wants it.
+func (s *Service) commentFields(r *http.Request, db metadata.Querier, viewer auth.User, found []issue) (map[int64]map[string]any, error) {
+	if s.Comments == nil {
+		return nil, nil
+	}
+	return s.Comments(r, db, viewer, idsOf(found))
 }

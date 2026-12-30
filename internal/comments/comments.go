@@ -18,6 +18,7 @@ import (
 	"github.com/occupysaas/gidora/internal/events"
 	"github.com/occupysaas/gidora/internal/httpapi"
 	"github.com/occupysaas/gidora/internal/issues"
+	"github.com/occupysaas/gidora/internal/metadata"
 	"github.com/occupysaas/gidora/internal/notifications"
 )
 
@@ -49,9 +50,7 @@ type comment struct {
 }
 
 // querier is a database pool or a transaction.
-type querier interface {
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
-}
+type querier = metadata.Querier
 
 // Both single and bulk reads start with the same visibility checks.
 var visible = ` FROM comments c JOIN issues i ON i.id = c.issue_id LEFT JOIN roles r ON r.id = c.role_id LEFT JOIN groups g ON g.id = c.group_id
@@ -121,7 +120,7 @@ func byID(ctx context.Context, db querier, viewer auth.User, issueID, id int64) 
 
 // write returns comments in the API's format.
 func (s *Service) write(r *http.Request, viewer auth.User, found ...comment) ([]map[string]any, error) {
-	return write(r, s.DB, s.Auth.Origin(r), viewer, found...)
+	return write(r.Context(), s.DB, s.Auth.Origin(r), viewer, found...)
 }
 
 // Read returns a comment in the API's format, or nil if viewer can't see it.
@@ -130,23 +129,51 @@ func Read(r *http.Request, db querier, origin string, viewer auth.User, issueID,
 	if err != nil || len(found) == 0 {
 		return nil, err
 	}
-	out, err := write(r, db, origin, viewer, found...)
+	out, err := write(r.Context(), db, origin, viewer, found...)
 	if err != nil {
 		return nil, err
 	}
 	return out[0], nil
 }
 
-func write(r *http.Request, db querier, origin string, viewer auth.User, found ...comment) ([]map[string]any, error) {
+// Field returns the "comment" field of each of these issues for viewer. It holds
+// every comment that viewer can see, oldest first.
+func (s *Service) Field(r *http.Request, db querier, viewer auth.User, issueIDs []int64) (map[int64]map[string]any, error) {
+	out := make(map[int64]map[string]any, len(issueIDs))
+	for _, id := range issueIDs {
+		out[id] = map[string]any{"startAt": 0, "maxResults": 0, "total": 0, "comments": []map[string]any{}}
+	}
+	if len(issueIDs) == 0 {
+		return out, nil
+	}
+	found, err := selectComments(r.Context(), db, visible+" AND c.issue_id=ANY($2) ORDER BY c.issue_id, c.id", viewer.AccountID, issueIDs)
+	if err != nil || len(found) == 0 {
+		return out, err
+	}
+	values, err := write(r.Context(), db, s.Auth.Origin(r), viewer, found...)
+	if err != nil {
+		return nil, err
+	}
+	for n, c := range found {
+		page := out[c.issueID]
+		list := append(page["comments"].([]map[string]any), values[n])
+		page["comments"] = list
+		page["total"] = len(list)
+		page["maxResults"] = len(list)
+	}
+	return out, nil
+}
+
+func write(ctx context.Context, db querier, origin string, viewer auth.User, found ...comment) ([]map[string]any, error) {
 	ids, rules := make([]string, len(found)), make([]int64, len(found))
 	for n, c := range found {
 		ids[n], rules[n] = c.author, c.rule
 	}
-	people, err := auth.ReadUsers(r.Context(), db, ids)
+	people, err := auth.ReadUsers(ctx, db, ids)
 	if err != nil {
 		return nil, err
 	}
-	marks, err := issues.RuleMarks(r.Context(), db, viewer, rules)
+	marks, err := issues.RuleMarks(ctx, db, viewer, rules)
 	if err != nil {
 		return nil, err
 	}

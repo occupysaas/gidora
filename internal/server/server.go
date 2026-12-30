@@ -139,7 +139,8 @@ func New(c Config) (http.Handler, error) {
 	schemes.Routes(mux, accounts, projectList)
 	schemes.SecurityRoutes(mux, accounts, projectList)
 	schemes.NotificationRoutes(mux, accounts, projectList)
-	issueList := &issues.Service{DB: c.DB, Auth: accounts, Projects: projectList}
+	commentList := &comments.Service{DB: c.DB, Auth: accounts}
+	issueList := &issues.Service{DB: c.DB, Auth: accounts, Projects: projectList, Comments: commentList.Field}
 	issueList.Routes(mux)
 	issueList.MoveRoutes(mux)
 	issueList.WatchRoutes(mux)
@@ -170,7 +171,6 @@ func New(c Config) (http.Handler, error) {
 	dashboards.Routes(mux, accounts)
 	filters.Routes(mux, accounts, issues.SystemFields)
 	notifications.Routes(mux, accounts, c.Live)
-	commentList := &comments.Service{DB: c.DB, Auth: accounts}
 	commentList.Routes(mux)
 	(&attachments.Service{DB: c.DB, Auth: accounts, Limit: c.FileLimit, Store: c.S3, KeepDays: c.S3KeepDays}).Routes(mux)
 	(&avatars.Service{DB: c.DB, Auth: accounts}).Routes(mux)

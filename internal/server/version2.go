@@ -19,7 +19,8 @@ func version2(mux *http.ServeMux) {
 	const issue = "/rest/api/2/issue/{issueIdOrKey}"
 	for _, pattern := range []string{
 		"GET /rest/api/2/serverInfo", "GET /rest/api/2/myself", "GET /rest/api/2/field",
-		"POST /rest/api/2/issue", "PUT " + issue, "DELETE " + issue, "POST " + issue + "/comment", "POST " + issue + "/transitions",
+		"POST /rest/api/2/issue", "GET " + issue, "PUT " + issue, "DELETE " + issue,
+		"POST " + issue + "/comment", "POST " + issue + "/transitions", "POST " + issue + "/worklog",
 		"GET /rest/api/2/issueLinkType", "POST /rest/api/2/issueLink", "DELETE /rest/api/2/issueLink/{linkId}",
 	} {
 		mux.HandleFunc(pattern, httpapi.Handle(func(w http.ResponseWriter, r *http.Request) error {
@@ -47,6 +48,7 @@ func fromVersion2(body []byte) []byte {
 		return body
 	}
 	richText(in, "body")
+	richText(in, "comment")
 	if publicOnly(in["properties"]) {
 		delete(in, "properties")
 	}

@@ -34,6 +34,7 @@ func TestComments(t *testing.T) {
 		t.Fatal(err)
 	}
 	const comments = issuePath + "/DEMO-1/comment"
+	equal(t, "no comments in the issue", mei.want(200, "GET", issuePath+"/DEMO-1", "").at("fields", "comment", "total"), 0.0)
 	none := mei.want(200, "GET", comments, "")
 	equal(t, "comments at first", len(none.at("comments").([]any)), 0)
 	equal(t, "total at first", none.at("total"), 0.0)
@@ -274,4 +275,29 @@ func TestHistory(t *testing.T) {
 	equal(t, "isLast", second.at("isLast"), true)
 	mei.want(400, "GET", log+"?startAt=x", "")
 	mei.want(404, "GET", issuePath+"/DEMO-9/changelog", "")
+}
+
+func TestCommentField(t *testing.T) {
+	t.Parallel()
+	l := newLimitedSite(t)
+	hidden := l.add(l.mei, quiet)
+	open := addComment(l.ada, "DEMO-1", "Open")
+	member := l.noam.want(200, "GET", oneIssue, "")
+	equal(t, "total for a member", member.at("fields", "comment", "total"), 1.0)
+	equal(t, "listed for a member", len(member.at("fields", "comment", "comments").([]any)), 1)
+	equal(t, "only open", member.at("fields", "comment", "comments", 0, "id"), open)
+	equal(t, "start", member.at("fields", "comment", "startAt"), 0.0)
+	equal(t, "max results", member.at("fields", "comment", "maxResults"), 1.0)
+	reader := l.mei.want(200, "GET", oneIssue, "")
+	equal(t, "total for a reader", reader.at("fields", "comment", "total"), 2.0)
+	equal(t, "first", reader.at("fields", "comment", "comments", 0, "id"), hidden)
+	equal(t, "second", reader.at("fields", "comment", "comments", 1, "id"), open)
+	only := l.noam.want(200, "GET", oneIssue+"?fields=comment", "")
+	if fields := only.at("fields").(map[string]any); len(fields) != 1 || fields["comment"] == nil {
+		t.Errorf("fields = %v, want only comment", fields)
+	}
+	summary := l.noam.want(200, "GET", oneIssue+"?fields=summary", "")
+	if _, has := summary.at("fields").(map[string]any)["comment"]; has {
+		t.Errorf("comment shown without asking: %v", summary.at("fields"))
+	}
 }

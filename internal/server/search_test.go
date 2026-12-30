@@ -108,6 +108,11 @@ func TestSearchOperators(t *testing.T) {
 	}
 	check("labels = EMPTY AND assignee IS NULL AND resolution IS EMPTY AND description IS EMPTY", 1)
 	check("created >= -1d AND created <= +1d AND key=DEMO-2", 1)
+	check("created >= startOfDay() AND key=DEMO-2", 1)
+	check("created < startOfDay() AND key=DEMO-2", 0)
+	check("created >= startOfWeek() AND created >= startOfMonth() AND created >= startOfYear() AND key=DEMO-2", 1)
+	check("updated >= startOfDay() AND key=DEMO-2", 1)
+	mei.want(400, "POST", countPath, searchBody("created >= startOfDay(1)"))
 	// Index prefixes must not turn long words into false matches.
 	word := strings.Repeat("a", 3000)
 	mei.want(204, "PUT", issuePath+"/DEMO-2", `{"fields":{"description":{"type":"doc","version":1,"content":[{"type":"text","text":"`+word+`"}]}}}`)
@@ -172,6 +177,9 @@ func TestSearchInput(t *testing.T) {
 	equal(t, "not", got.at("queries", 0, "structure", "where", "operator"), "not")
 	equal(t, "list", got.at("queries", 0, "structure", "where", "clauses", 0, "clauses", 0, "operand", "values", 1, "value"), "Task")
 	equal(t, "empty", got.at("queries", 1, "structure", "where", "operand", "keyword"), "empty")
+	got = mei.want(200, "POST", parsePath+"?validation=strict", `{"queries":["created >= startOfDay()"]}`)
+	equal(t, "date function", got.at("queries", 0, "structure", "where", "operand", "function"), "startOfDay")
+	equal(t, "no arguments", fmt.Sprint(got.at("queries", 0, "structure", "where", "operand", "arguments")), "[]")
 	const unknown = `{"queries":["project=missing"]}`
 	mei.want(400, "POST", parsePath, unknown)
 	mei.want(200, "POST", parsePath+"?validation=none", unknown)

@@ -30,6 +30,8 @@ func TestCanonical(t *testing.T) {
 		{"fixversion in RELEASEDversions ( ) or AffectedVersion not in unreleasedVersions('My shop')", `fixVersion IN (releasedVersions()) OR affectedVersion NOT IN (unreleasedVersions("My shop"))`},
 		{"fixVersion != latestReleasedVersion(12) AND affectedVersion in (2.0, 'releasedVersions()', earliestUnreleasedVersion(DEMO))", `fixVersion != latestReleasedVersion("12") AND affectedVersion IN (2.0, "releasedVersions()", earliestUnreleasedVersion("DEMO"))`},
 		{`due IN (-7d, '2w', -4h, 30m, 2026/12/31)`, `duedate IN (-7d, 2w, -4h, 30m, "2026/12/31")`},
+		{`created >= STARTofday() and updated <= startOfYear()`, `created >= startOfDay() AND updated <= startOfYear()`},
+		{`due < startOfMonth()`, `duedate < startOfMonth()`},
 	} {
 		t.Run(tc.input, func(t *testing.T) {
 			q, err := Parse(tc.input)
@@ -93,7 +95,9 @@ func TestErrors(t *testing.T) {
 		{"status was Done", 1, 8, "WAS is not supported yet"},
 		{"assignee changed", 1, 10, "CHANGED is not supported yet"},
 		{"CF[12] = 1", 1, 1, "unknown field"},
-		{"created > startOfDay()", 1, 11, "startOfDay()"},
+		{"created > startOfWeek(-1)", 1, 23, "takes no arguments"},
+		{"status = startOfDay()", 1, 10, "use startOfDay() with"},
+		{"created in (startOfMonth())", 1, 13, "use startOfMonth() with"},
 		{"status in membersOf('team')", 1, 11, "membersOf()"},
 		{"assignee = membersOf(team)", 1, 12, "IN or NOT IN"},
 		{"reporter in membersOf()", 1, 23, "group name"},

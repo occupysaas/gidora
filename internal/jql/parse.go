@@ -335,6 +335,20 @@ func sprintFunction(name string) string {
 	return ""
 }
 
+// dateFunction returns the function's usual spelling, or nothing for another name.
+func dateFunction(name string) string {
+	for _, f := range startFunctions {
+		if strings.EqualFold(f, name) {
+			return f
+		}
+	}
+	return ""
+}
+
+func isDateField(field Field, kind string) bool {
+	return kind == "datepicker" || kind == "datetime" || field == "created" || field == "updated" || field == "worklogDate" || field == "duedate"
+}
+
 // versionFunction is the same for functions with versions. list says that the function
 // stands for a list, and then can do without a project.
 func versionFunction(name string) (spelling string, list bool) {
@@ -367,6 +381,24 @@ func (p *parser) versions(t token, op Operator) (Value, error) {
 	return v, nil
 }
 
+// startOf reads startOfDay() and its siblings, which stand for a date.
+func (p *parser) startOf(field Field, op Operator, t token) (Value, error) {
+	name := dateFunction(t.text)
+	v := Value{Pos: t.pos, Text: name + "()"}
+	if !p.accept(")") {
+		return v, p.peek().pos.errorf("%s() takes no arguments yet", name)
+	}
+	if !isDateField(field, p.custom[field].Kind) {
+		return v, t.pos.errorf("use %s() with created, updated, duedate, worklogDate or a date field", name)
+	}
+	switch op {
+	case Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual:
+		v.Kind = StartOf
+		return v, nil
+	}
+	return v, t.pos.errorf("use %s() with =, !=, <, <=, > or >=", name)
+}
+
 func (p *parser) value(field Field, op Operator) (Value, error) {
 	t := p.take()
 	kind := p.custom[field].Kind
@@ -386,6 +418,9 @@ func (p *parser) value(field Field, op Operator) (Value, error) {
 	case t.kind == word && p.accept("("):
 		if t.is("membersOf") || t.is("linkedIssues") {
 			return v, t.pos.errorf("use %s() in place of the list after IN or NOT IN", t.text)
+		}
+		if dateFunction(t.text) != "" {
+			return p.startOf(field, op, t)
 		}
 		if !t.is("currentUser") {
 			return v, t.pos.errorf("function %s() is not supported yet", t.text)
@@ -416,7 +451,7 @@ func (p *parser) value(field Field, op Operator) (Value, error) {
 			return v, t.pos.errorf("expected a decimal number")
 		}
 		v.Kind = Number
-	case kind == "datepicker" || kind == "datetime" || field == "created" || field == "updated" || field == "worklogDate" || field == "duedate":
+	case isDateField(field, kind):
 		if relative.MatchString(t.text) {
 			v.Kind = RelativeDate
 			break
