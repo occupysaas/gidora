@@ -13,7 +13,10 @@ English, German, French, Brazilian Portuguese and Hebrew are always complete. Th
   time estimates. The first
   selected issue supplies the choices. A different screen or project can refuse
   the value. Status changes need a common transition and cannot fill in a form.
-  There is no undo or move between projects. The mock finishes jobs immediately.
+  There is no undo. The mock finishes jobs immediately.
+
+- [Moving issues](designs/a29-move-issues.md) to another project tells no webhooks. Values of
+  custom fields that the new project doesn't have are kept, but not shown there.
 
 - [Search to choose](designs/u2-search-to-choose.md) finds people by a former name in the
   administration log only if the whole name is typed. Groups, projects and filters show the
@@ -22,8 +25,8 @@ English, German, French, Brazilian Portuguese and Hebrew are always complete. Th
   Gidora cannot distinguish mailboxes that differ only in case.
 - [Single sign-on](single-sign-on.md) takes groups from one provider only. Without
   [SCIM](single-sign-on.md#let-the-provider-manage-accounts), changes there arrive when
-  someone signs in again, and nobody is deactivated. SCIM hasn't been tried with a real
-  provider, has no groups inside groups, and can't give the address of a deleted person to
+  someone signs in again, and nobody is deactivated. SCIM is only
+  [tested with authentik](single-sign-on.md#authentik), has no groups inside groups, and can't give the address of a deleted person to
   a new one. Gidora doesn't notice when someone [signs out](designs/l8-provider-groups-signout.md)
   at the provider only. Nobody is told by email about a new link to their account. An older invitation
   may show the removal button before a password was set. Ask an administrator
@@ -41,10 +44,10 @@ English, German, French, Brazilian Portuguese and Hebrew are always complete. Th
   the project get the button to change one.
 - [Pictures](designs/a16-project-details.md) for projects, issue types and priorities
   are cut from the top left of an upload: the web app can't move or resize the square,
-  only the API can (`x`, `y` and `size`). People choose from the drawings only and can't
-  upload a picture of their own; only programs that use the API show it, not the web
-  app. An uploaded picture that is no longer used stays until it is deleted with the API or
-  its owner is deleted for good, and nothing limits how many each can have. Gidora has one project type, `software`.
+  only the API can (`x`, `y` and `size`). Each can have 20 uploads. People choose from
+  the [drawings](designs/a27-peoples-pictures.md) only and can't upload a picture of their
+  own. For someone who hasn't chosen, the web app shows the first letter of the name, and programs
+  that use the API get the first drawing. Gidora has one project type, `software`.
 - [Attachments](designs/w4-attachments.md) have previews only of PNG, JPEG and GIF
   pictures up to about 50 megapixels. Server administrators can
   [limit the files of each project](designs/w8-file-storage.md). Nothing limits the
@@ -78,11 +81,14 @@ English, German, French, Brazilian Portuguese and Hebrew are always complete. Th
   of a project. There are no default role members for future projects. Personal search columns stay in the browser.
 - Each person and [group](designs/p5-groups.md) has one role per project.
 - Administrators can manage other people's watches only through the API.
-- [Time tracking](designs/a9-time-tracking.md) uses five eight-hour days per week. The remaining
+- [Time tracking](designs/a9-time-tracking.md) uses five eight-hour days per week. Issues without work have a
+  time spent of `0m`, which Jira leaves out. The remaining
   estimate is shared even when the work entry is private. Sprint reports leave
   worklogs out. There are no worklog properties, alternative providers or bulk moves and deletes.
 - [Votes](designs/a12-issue-likes.md) are always enabled and frozen while an issue is resolved.
-- An administrator has to send the links for new accounts and forgotten passwords.
+- An administrator has to send the links for new accounts. People can ask for a link when they
+  [forgot their password](designs/l9-forgotten-password.md), but only with a mail server. Nobody
+  is told by email that their password was changed.
 - The [workflow editor](designs/s3-workflow-editor.md) saves shared status edits
   separately after the graph. When two people change the same thing, the second one
   [has to reload](designs/s6-workflow-names.md) and enter their changes again, or can keep
@@ -128,14 +134,16 @@ English, German, French, Brazilian Portuguese and Hebrew are always complete. Th
   Only boards created from saved filters since this change know their source. With [more than 1,000 issues](designs/p13-large-projects.md) a board
   shows the first 100 of each column and more on demand. "Bottom" is then only offered
   when a column is loaded to its end. For people who can't change the order, a card that they
-  move may appear in another place of the new column until they reload.
-  Changes by other people appear after reloading.
+  move may appear in another place of the new column for some seconds.
+- [Changes by other people](designs/b8-live-boards.md) appear by themselves on boards, backlogs and issues, but not
+  in search, dashboards and reports.
 - [Pictures in texts](designs/w5-pictures.md) can't be resized or aligned, and captions
   aren't shown. A new issue can only get them after it is created. Everyone who can see
   the issue finds them among its files, also those from a limited comment or from a text
   that was never saved.
-- The text editor has no tables. Text that contains something it
-  can't edit is shown but can't be changed in the web app.
+- [Tables](designs/w9-tables.md) in texts can't merge or split cells, and widths, colours and
+  row numbers that other programs set are kept but not shown. Text that contains something the
+  editor can't edit is shown but can't be changed in the web app.
 - [Mentions](designs/n4-mentions.md) of [groups](designs/n10-more-mentions.md) can't reach
   everyone: `gidora-users` can't be mentioned, and a group tells nobody when more than 50
   of its members can see the issue. Such a mention is saved without an error, as is one
@@ -212,8 +220,11 @@ in English.
   and all projects share one list. The web app shows groups of rules inside other groups, but only
   the API can change them.
 
-- Gidora has a small part of the Jira Cloud REST API.
-  [`api/operations.json`](../api/operations.json) lists the operations, and
+- Gidora covers about three quarters of the Jira Cloud REST API: on 28 December 2026, 520 of the 698
+  operations in Atlassian's public descriptions of the platform and software APIs, without deprecated ones.
+  Among the missing ones are plans, teams, drafts of workflow schemes, older field configurations, feature
+  flags, security information and operations for marketplace apps.
+  [`api/operations.json`](../api/operations.json) lists the operations that Gidora has, and
   [the decisions](compat/decisions.md) say where they differ.
   [More will follow](paths/README.md#rest-api).
 - One client has been tested, [jira-cli](compat/clients.md).
@@ -221,7 +232,7 @@ in English.
   use the access of the person who allowed them. They support a subset of JQL, omit version
   events and skip deletions of restricted issues and comments. Failed bodies show current data.
   Neither kind reports bulk changes, also not those of `archiveIssuesAsync`.
-- [OAuth programs](oauth.md) use authorization codes with S256. Registration is manual. There is no app marketplace, dynamic registration or identity service for programs.
+- [OAuth programs](oauth.md) use authorization codes with S256, or an account of their own with a secret. Registration is manual. There is no app marketplace, dynamic registration or identity service for programs. A program's own account can't be a server administrator.
 - [Automation rules](automation.md) can run once a day on chosen weekdays for up to 100 issues.
   They can tell people and send signed web requests. They can't set request headers,
   write custom request bodies or look at what a field was before. Changes to many issues
@@ -241,15 +252,14 @@ in English.
   file sizes and watch counts only. Review the default permission scheme, field names
   and choices before importing, including choices from restricted issues. Other projects
   get them too until you limit the fields.
-  Database copies contain original issue data. It was [tried with a real site](compat/observations/2026-12-27-import.md),
-  but only with 66 issues and one person. [History entries](designs/j7-import-links.md)
+  Database copies contain original issue data. It was [tried with a real site](compat/observations/2026-12-28-larger-import.md)
+  and 3,100 issues, but only one person. [History entries](designs/j7-import-links.md)
   about parents, links and work logs stay behind. Reading web links takes one request for each issue.
   The [import page](designs/j5-import-page.md) accepts only sites directly under
   atlassian.net. Enter the token again after a restart. Clearing the report
   leaves imported records in place. Resume unfinished projects with the command
   if you cleared the report.
-- [Commits, builds and deployments](development.md) can't be searched, and nothing reacts to them. Access is always given by a
-  person, so a program has to keep a refresh token. It wasn't tried with a real code host.
+- [Commits, builds and deployments](development.md) can't be searched, and nothing reacts to them. It wasn't tried with a real code host.
 - The [archive](designs/a17-archive.md) has no export of archived issues, and `archiveIssuesAsync` takes up to 10,000 issues.
   The import from Jira doesn't mark anything as archived.
 

@@ -13,7 +13,7 @@ beforeEach(() => {
   handle = createMockServer()
 })
 async function call(method: string, path: string, body?: unknown) {
-  const response = await handle(new Request(`http://localhost${path}`, { method, ...(/^\/rest\/(devinfo|deployments|builds)\//.test(path) && { headers: { Authorization: 'Bearer mock-development' } }), ...(body !== undefined && { body: body instanceof FormData || body instanceof Uint8Array ? body as BodyInit : JSON.stringify(body) }) }))
+  const response = await handle(new Request(`http://localhost${path}`, { method, ...(/^\/rest\/(devinfo|deployments|builds)\//.test(path) && { headers: { Authorization: 'Bearer mock-development' } }), ...(path.endsWith('/card') && { headers: { Authorization: 'Bearer mock-program' } }), ...(body !== undefined && { body: body instanceof FormData || body instanceof Uint8Array ? body as BodyInit : JSON.stringify(body) }) }))
   const text = await response.text()
   const isJson = response.headers.get('Content-Type') === 'application/json'
   return { status: response.status, body: text ? (isJson ? JSON.parse(text) : text) : undefined }
@@ -99,6 +99,7 @@ const examples: Record<OperationId, [path: string, body?: unknown]> = {
   getAvatarImageByID: [universal + '/view/type/project/avatar/2'],
   getAvatarImageByOwner: [universal + '/view/type/user/owner/user-ada?size=large'],
   setOwnAvatar: ['/rest/gidora/1/avatar', { id: '3' }],
+  getPeoplesAvatars: ['/rest/gidora/1/avatars?accountId=user-ada'],
   getCommentsByIds: ['/rest/api/3/comment/list', { ids: [1] }],
   getBulkChangelogs: ['/rest/api/3/changelog/bulkfetch', { issueIdsOrKeys: ['DEMO-1'] }],
   getChangeLogsByIds: [issue + '/changelog/list', { changelogIds: [1] }],
@@ -124,6 +125,10 @@ const examples: Record<OperationId, [path: string, body?: unknown]> = {
   validateUpdateWorkflows: ['/rest/api/3/workflows/update/validation', { payload: { workflows: [{ id: defaultFlow, version: { versionNumber: 1 }, ...simple }] } }],
   listWorkflowHistory: ['/rest/api/3/workflow/history/list', { workflowId: defaultFlow }],
   readWorkflowFromHistory: ['/rest/api/3/workflow/history', { workflowId: defaultFlow, version: 2 }],
+  getIssueCards: ['/rest/gidora/1/issue/DEMO-1/cards'],
+  getIssueCard: ['/rest/gidora/1/issue/DEMO-1/card'],
+  setIssueCard: ['/rest/gidora/1/issue/DEMO-1/card', { title: 'Invoice 4711', state: 'good', lines: [{ name: 'Amount', value: '120' }] }],
+  deleteIssueCard: ['/rest/gidora/1/issue/DEMO-1/card'],
   getIssueDevelopment: ['/rest/gidora/1/issue/DEMO-1/development'],
   storeDevelopmentInformation: ['/rest/devinfo/0.10/bulk', { repositories: [{ id: 'app', name: 'App', url: pipeline.url, updateSequenceId: 1 }] }],
   getRepository: ['/rest/devinfo/0.10/repository/app'],
@@ -264,6 +269,7 @@ const examples: Record<OperationId, [path: string, body?: unknown]> = {
   submitBulkUnwatch: [bulk + 'unwatch', selected],
   submitBulkDelete: [bulk + 'delete', selected],
   submitBulkEdit: [bulk + 'fields', { ...selected, selectedActions: ['priority'], editedFieldsInput: { priority: { priorityId: '1' } } }],
+  submitBulkMove: [bulk + 'move', { targetToSourcesMapping: { 'LANG,1': { issueIdsOrKeys: ['DEMO-1'], inferStatusDefaults: true } } }],
   submitBulkTransition: [bulk + 'transition', { bulkTransitionInputs: [{ ...selected, transitionId: '2' }] }],
   getBulkEditableFields: [bulk + 'fields?issueIdsOrKeys=DEMO-1'],
   getAvailableTransitions: [bulk + 'transition?issueIdsOrKeys=DEMO-1'],
@@ -298,6 +304,7 @@ const examples: Record<OperationId, [path: string, body?: unknown]> = {
   passwordLink: ['/rest/gidora/1/people/user-mei/link'],
   changePassword: ['/rest/gidora/1/password', { current: 'any', password: crypto.randomUUID() }],
   resetPassword: ['/rest/gidora/1/password', { password: crypto.randomUUID() }],
+  forgottenPassword: ['/rest/gidora/1/password/forgotten', { email: 'mei@example.com', language: 'de' }],
   getOidcLink: ['/rest/gidora/1/oidc/link'],
   linkOidc: ['/rest/gidora/1/oidc/link', { provider: 'main', current: 'any' }],
   unlinkOidc: ['/rest/gidora/1/oidc/link', { current: 'any' }],
@@ -646,7 +653,7 @@ const examples: Record<OperationId, [path: string, body?: unknown]> = {
   getPermissionSchemeGrants: [scheme + '/permission'],
   createPermissionGrant: [scheme + '/permission', { permission: 'EDIT_ISSUES', holder: { type: 'reporter' } }],
   getPermissionSchemeGrant: [scheme + '/permission/1'],
-  deletePermissionSchemeEntity: [scheme + '/permission/26'],
+  deletePermissionSchemeEntity: [scheme + '/permission/27'],
   getAssignedPermissionScheme: ['/rest/api/3/project/DEMO/permissionscheme'],
   assignPermissionScheme: ['/rest/api/3/project/DEMO/permissionscheme', { id: 1 }],
   getProjectAccess: ['/rest/gidora/1/project/DEMO/access?accountId=user-mei'],
@@ -847,6 +854,7 @@ describe('the contract', () => {
     if (id === 'getProjectIssueSecurityScheme') await call('PUT', ...examples.saveIssueSecurity)
     if (id === 'unarchiveIssues' || id === 'getArchivedIssues') await call('PUT', ...examples.archiveIssues)
     if (id === 'restore' || id === 'restoreProject') await call('DELETE', ...examples.deleteProject)
+    if (id === 'getIssueCard' || id === 'deleteIssueCard') await call('PUT', ...examples.setIssueCard)
     if (id === 'getRepository') await call('POST', ...examples.storeDevelopmentInformation)
     if (id === 'getBuildByKey') await call('POST', ...examples.submitBuilds)
     if (id === 'getDeploymentByKey' || id === 'getDeploymentGatingStatusByKey') await call('POST', ...examples.submitDeployments)
@@ -1056,7 +1064,7 @@ describe('the mock server', () => {
       { permission: 'BROWSE_PROJECTS', holder: { type: 'projectRole', value: '2' } },
       { permission: 'EDIT_ISSUES', holder: { type: 'assignee' } },
     ] })
-    expect(saved.body.permissions).toHaveLength(27)
+    expect(saved.body.permissions).toHaveLength(28)
     expect((await call('PUT', scheme, { name: 'Default', version: 1 })).status).toBe(409)
 
     await signIn('mei@example.com')
@@ -2301,6 +2309,28 @@ describe('the archive', () => {
     expect((await call('GET', '/rest/gidora/1/bulk')).body[0].failures).toEqual([{ key: 'DEMO-1', reason: 'archived' }])
   })
 
+  it('moves issues to another project and keeps their old keys', async () => {
+    await call('POST', '/rest/api/3/project', { key: 'SHOP', name: 'Shop' })
+    const parent = (await call('GET', '/rest/api/3/issue/DEMO-1')).body
+    const types = (await call('GET', '/rest/api/3/project/SHOP/statuses')).body as { id: string; subtask: boolean }[]
+    const sub = (await call('POST', '/rest/api/3/issue', { fields: { project: { key: 'DEMO' }, issuetype: { id: types.find(t => t.subtask)!.id }, parent: { key: 'DEMO-1' }, summary: 'Below' } })).body.key
+    const move = async (place: string, id: string) => {
+      expect((await call('POST', bulk + 'move', { targetToSourcesMapping: { [place]: { issueIdsOrKeys: [id], inferStatusDefaults: true } } })).status).toBe(201)
+      return (await call('GET', '/rest/gidora/1/bulk')).body[0].failures
+    }
+    const type = parent.fields.issuetype.id
+    expect(await move('SHOP,' + type, 'DEMO-1')).toEqual([])
+    const moved = (await call('GET', '/rest/api/3/issue/DEMO-1')).body
+    expect([moved.id, moved.key]).toEqual([parent.id, 'SHOP-1'])
+    expect((await call('GET', '/rest/api/3/issue/' + sub)).body.fields.parent.key).toBe('SHOP-1')
+    expect((await call('POST', '/rest/api/3/search/jql', { jql: 'key = DEMO-1', fields: ['summary'] })).body.issues).toHaveLength(1)
+    // A type that can't have sub-tasks doesn't fit, and nothing changes.
+    expect(await move('DEMO,' + types.find(t => t.subtask)!.id, 'SHOP-1')).toEqual([{ key: 'SHOP-1', reason: 'type' }])
+    // It gets its old number back.
+    expect(await move('DEMO,' + type, 'SHOP-1')).toEqual([])
+    expect((await call('GET', '/rest/api/3/issue/SHOP-1')).body.key).toBe('DEMO-1')
+  })
+
   it('keeps a project as it is, and out of the list', async () => {
     const keys = async (query = '') => (await call('GET', list + query)).body.values.map((p: { key: string }) => p.key)
     expect((await call('POST', ...examples.archiveProject)).status).toBe(204)
@@ -2315,5 +2345,14 @@ describe('the archive', () => {
     expect((await call('PUT', ...examples.unarchiveIssues)).status).toBe(400)
     expect((await call('POST', '/rest/api/3/project/DEMO/restore')).body).not.toHaveProperty('archived')
     expect(await keys()).toEqual(['DEMO', 'LANG'])
+  })
+})
+
+describe('moving issues', () => {
+  it('gives no number twice', async () => {
+    const make = async () => (await call('POST', '/rest/api/3/issue', { fields: { project: { key: 'DEMO' }, issuetype: { id: '1' }, summary: 'New' } })).body.key
+    const first = await make()
+    await call('DELETE', '/rest/api/3/issue/' + first)
+    expect(await make()).not.toBe(first)
   })
 })

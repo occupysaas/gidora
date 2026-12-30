@@ -31,8 +31,10 @@ issue get it, and the sender doesn't learn who that is. A message has up to 1,00
 ## While Gidora is open
 
 New notifications appear within a second or so, and what someone reads in one tab is read in
-the others. For this, each browser keeps one connection open to `/rest/gidora/1/news`. When
-that isn't possible, pages ask once a minute instead, and nothing else changes.
+the others. Boards, backlogs and issues also [show what others change](designs/b8-live-boards.md).
+For this, each browser keeps one connection open to `/rest/gidora/1/news`. When
+that isn't possible, pages ask for notifications once a minute instead, and boards and issues
+need a reload.
 
 A proxy in front of Gidora must
 

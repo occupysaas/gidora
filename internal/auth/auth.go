@@ -39,7 +39,7 @@ type User struct {
 	Program       string // Set only for a delegated access token.
 	GrantID       int64
 	AccountID     string
-	Email         string
+	Email         string // Empty for the account of a program.
 	DisplayName   string
 	Administrator bool
 	Active        bool
@@ -48,6 +48,9 @@ type User struct {
 	// email addresses and time zones, not even the viewer's own.
 	Outside bool
 }
+
+// IsProgram reports whether u is the own account of a program, not a person.
+func (u User) IsProgram() bool { return u.Email == "" }
 
 // API returns u in the API's format. The email address and the time zone are
 // only for u and for administrators. Others get UTC.
@@ -59,6 +62,10 @@ func (u User) API(origin string, viewer User) api.User {
 		Self: &self, AccountId: &u.AccountID, AccountType: &accountType,
 		DisplayName: &u.DisplayName, Active: &u.Active, TimeZone: &zone,
 		AvatarUrls: &api.AvatarUrlsBean{N16x16: new(links["16x16"]), N24x24: new(links["24x24"]), N32x32: new(links["32x32"]), N48x48: new(links["48x48"])},
+	}
+	if u.IsProgram() {
+		accountType = "app"
+		return out
 	}
 	if !viewer.Outside && (u.AccountID == viewer.AccountID || viewer.Administrator) {
 		out.EmailAddress = &u.Email
@@ -78,6 +85,8 @@ type Service struct {
 	Proxies []netip.Prefix
 	// openID is set by OIDCRoutes.
 	openID *openID
+	// waiting and sending have a place for each email about a forgotten password.
+	waiting, sending chan struct{}
 }
 
 var errSignIn = httpapi.Fail(http.StatusUnauthorized, "Sign in, or send an email address and API token that work.")
@@ -179,7 +188,7 @@ func (s *Service) userByToken(ctx context.Context, email, token string) (User, b
 }
 
 // Columns are the columns of users, as u, that ScanUser reads.
-const Columns = "u.account_id, u.email::text, u.display_name, u.administrator, u.active, u.time_zone"
+const Columns = "u.account_id, coalesce(u.email::text, ''), u.display_name, u.administrator, u.active, u.time_zone"
 
 // ScanUser reads a row of Columns.
 func ScanUser(row pgx.CollectableRow) (User, error) {

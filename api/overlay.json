@@ -18,6 +18,118 @@
     "SoftwareIssueBean"
   ],
   "schemas": {
+    "CardLine": {
+      "type": "object",
+      "required": [
+        "name",
+        "value"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "At most 100 characters."
+        },
+        "value": {
+          "type": "string",
+          "description": "At most 255 characters."
+        }
+      }
+    },
+    "CardDetails": {
+      "type": "object",
+      "required": [
+        "title"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "One line, at most 255 characters."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "good",
+            "inProgress",
+            "attention",
+            "problem"
+          ],
+          "description": "Gidora shows it with a translated word. Omit it for none."
+        },
+        "lines": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/components/schemas/CardLine"
+          }
+        },
+        "url": {
+          "type": "string",
+          "description": "Where the title leads: a complete HTTPS or HTTP address."
+        }
+      }
+    },
+    "IssueCard": {
+      "type": "object",
+      "required": [
+        "programId",
+        "program",
+        "title",
+        "lines",
+        "updated"
+      ],
+      "properties": {
+        "programId": {
+          "type": "string"
+        },
+        "program": {
+          "type": "string",
+          "description": "The name of the registered program."
+        },
+        "title": {
+          "type": "string",
+          "description": "One line, at most 255 characters."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "good",
+            "inProgress",
+            "attention",
+            "problem"
+          ],
+          "description": "Gidora shows it with a translated word. Omit it for none."
+        },
+        "lines": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/components/schemas/CardLine"
+          }
+        },
+        "url": {
+          "type": "string",
+          "description": "Where the title leads: a complete HTTPS or HTTP address."
+        },
+        "updated": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "IssueCards": {
+      "type": "object",
+      "required": [
+        "cards"
+      ],
+      "properties": {
+        "cards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/IssueCard"
+          }
+        }
+      }
+    },
     "DevelopmentItem": {
       "type": "object",
       "required": [
@@ -512,6 +624,22 @@
         },
         "password": {
           "type": "string"
+        }
+      }
+    },
+    "ForgottenPassword": {
+      "type": "object",
+      "required": [
+        "email"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string",
+          "description": "For the email, if the person hasn't chosen a language, such as pt-BR."
         }
       }
     },
@@ -2049,6 +2177,7 @@
         "reason",
         "estimate",
         "issues",
+        "complete",
         "files",
         "accounts",
         "done",
@@ -2069,6 +2198,10 @@
         },
         "issues": {
           "type": "integer"
+        },
+        "complete": {
+          "type": "integer",
+          "description": "How many of the issues have their watchers, votes, web links and files."
         },
         "files": {
           "type": "integer"
@@ -4344,6 +4477,10 @@
         },
         "active": {
           "type": "boolean"
+        },
+        "ownAccount": {
+          "type": "boolean",
+          "description": "Gives the program an account of its own, for the grant type client_credentials. Only for confidential programs. It can't be taken away again. Omit it to change nothing."
         }
       }
     },
@@ -4392,6 +4529,15 @@
         },
         "secret": {
           "type": "string"
+        },
+        "accountId": {
+          "type": "string",
+          "description": "The program's own account, if it has one."
+        },
+        "oldSecretUntil": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Until when the previous secret works too."
         }
       }
     },
@@ -4620,6 +4766,22 @@
           "description": "Whether the limit is the project's own and not the default."
         }
       }
+    },
+    "PersonAvatar": {
+      "type": "object",
+      "required": [
+        "accountId",
+        "avatarId"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "avatarId": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
     }
   },
   "paths": {
@@ -4668,6 +4830,123 @@
         },
         "x-source": "Gidora's own operation",
         "x-gidora-item": "A26"
+      }
+    },
+    "/rest/gidora/1/issue/{issueIdOrKey}/cards": {
+      "get": {
+        "operationId": "getIssueCards",
+        "parameters": [
+          {
+            "name": "issueIdOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueCards"
+                }
+              }
+            }
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "H7"
+      }
+    },
+    "/rest/gidora/1/issue/{issueIdOrKey}/card": {
+      "get": {
+        "operationId": "getIssueCard",
+        "parameters": [
+          {
+            "name": "issueIdOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueCard"
+                }
+              }
+            }
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "H7"
+      },
+      "put": {
+        "operationId": "setIssueCard",
+        "parameters": [
+          {
+            "name": "issueIdOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardDetails"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {},
+          "400": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "409": {}
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "H7"
+      },
+      "delete": {
+        "operationId": "deleteIssueCard",
+        "parameters": [
+          {
+            "name": "issueIdOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {},
+          "403": {},
+          "404": {},
+          "409": {}
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "H7"
       }
     },
     "/rest/gidora/1/server-settings": {
@@ -5295,6 +5574,32 @@
         "security": []
       }
     },
+    "/rest/gidora/1/password/forgotten": {
+      "post": {
+        "operationId": "forgottenPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgottenPassword"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {},
+          "400": {},
+          "403": {},
+          "409": {},
+          "429": {}
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "L9",
+        "security": []
+      }
+    },
     "/rest/gidora/1/oidc": {
       "get": {
         "operationId": "getOidc",
@@ -5306,11 +5611,16 @@
                   "type": "object",
                   "required": [
                     "passwords",
+                    "forgotten",
                     "providers"
                   ],
                   "properties": {
                     "passwords": {
                       "type": "boolean"
+                    },
+                    "forgotten": {
+                      "type": "boolean",
+                      "description": "Whether the server can send a link to someone who forgot their password."
                     },
                     "providers": {
                       "type": "array",
@@ -9172,6 +9482,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "keepOld",
+            "in": "query",
+            "description": "Whether the previous secret works for another 24 hours. Otherwise it ends at once.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ]
       }
@@ -9518,6 +9837,43 @@
         },
         "x-source": "Gidora's own operation",
         "x-gidora-item": "A16"
+      }
+    },
+    "/rest/gidora/1/avatars": {
+      "get": {
+        "operationId": "getPeoplesAvatars",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonAvatar"
+                  }
+                }
+              }
+            }
+          },
+          "400": {},
+          "401": {}
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "A27"
       }
     }
   },

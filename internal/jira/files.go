@@ -126,7 +126,7 @@ func (p *importProject) files(ctx context.Context, c *Client, out io.Writer) err
 	if err := p.discardFile(ctx); err != nil {
 		return err
 	}
-	var after, processed, saved int
+	var after, issuesDone, processed, saved int
 	var bytes int64
 	for {
 		rows, err := p.db.Query(ctx, `SELECT i.id,i.number,o.data->>'id',o.data->>'key',o.data#>'{fields,attachment}',
@@ -149,6 +149,7 @@ func (p *importProject) files(ctx context.Context, c *Client, out io.Writer) err
 		}
 		for _, i := range page {
 			after = i.Number
+			issuesDone++
 			if err := p.crowd(ctx, c, i, watchers, i.WatchCount); err != nil {
 				return err
 			}
@@ -193,6 +194,9 @@ func (p *importProject) files(ctx context.Context, c *Client, out io.Writer) err
 					}
 				}
 			}
+		}
+		if _, err := fmt.Fprintf(out, "%s: watchers, votes, web links and files of %d issues done.\n", p.project.Key, issuesDone); err != nil {
+			return err
 		}
 	}
 }

@@ -67,7 +67,7 @@ func Send(ctx context.Context, tx pgx.Tx, actor string, issueID int64, e Event) 
 		) candidates
 		JOIN users u USING (account_id)
 		WHERE i.id = $2 AND i.project_id IN (SELECT visible_projects($1))
-			AND u.active AND u.account_id <> $1 AND ` + access.VisibleIssue("i", "u.account_id") + `
+			AND u.active AND NOT u.program AND u.account_id <> $1 AND ` + access.VisibleIssue("i", "u.account_id") + `
 			AND (candidates.about <> 'comment' OR EXISTS (SELECT 1 FROM comments c WHERE c.id = $5 AND ` + access.VisibleComment("c", "i", "u.account_id") + `))
 			AND (candidates.about <> 'work' OR EXISTS (SELECT 1 FROM worklogs w WHERE w.id = $8 AND ` + access.VisibleComment("w", "i", "u.account_id") + `))
 			AND ` + choice("u.account_id", "i.project_id", "candidates.kind") + ` <> 'none'
@@ -348,7 +348,7 @@ func Message(ctx context.Context, tx pgx.Tx, actor string, issue int64, targets 
 func write(ctx context.Context, tx pgx.Tx, kind, actor string, issue int64, targets []string, rule, project *string, message string) error {
 	rows, err := tx.Query(ctx, `INSERT INTO notifications (recipient, issue_id, kind, actor, rule_name, project_key, message)
 		SELECT u.account_id, i.id, $7::text, $1, $4, $5, $6 FROM issues i
-		JOIN users u ON u.account_id = ANY($3::text[]) AND u.active AND ($7 = 'rule' OR u.account_id <> $1)
+		JOIN users u ON u.account_id = ANY($3::text[]) AND u.active AND NOT u.program AND ($7 = 'rule' OR u.account_id <> $1)
 		WHERE i.id = $2 AND `+access.VisibleIssue("i", "$1")+`
 			AND `+access.VisibleIssue("i", "u.account_id")+`
 			AND `+choice("u.account_id", "i.project_id", "$7")+` <> 'none'

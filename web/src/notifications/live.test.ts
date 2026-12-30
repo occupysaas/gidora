@@ -11,7 +11,7 @@ class Source extends EventTarget {
     Source.all.push(this)
   }
   close = () => { this.readyState = 2 }
-  send = (name: string) => this.dispatchEvent(new Event(name))
+  send = (name: string, data?: string) => this.dispatchEvent(Object.assign(new Event(name), { data }))
   fail(refused: boolean) {
     this.readyState = refused ? 2 : 0
     this.onerror()
@@ -41,8 +41,8 @@ function locks() {
 }
 
 function tab(account = 'ada') {
-  const seen = { news: 0, live: false, stop: () => {} }
-  seen.stop = hearNews(account, () => seen.news++, (live) => { seen.live = live })
+  const seen = { news: 0, live: false, boards: [] as string[], stop: () => {} }
+  seen.stop = hearNews(account, () => seen.news++, (live) => { seen.live = live }, (changes) => seen.boards.push(JSON.stringify(changes)))
   return seen
 }
 
@@ -129,4 +129,21 @@ it('does nothing in a browser without the features', () => {
   Reflect.deleteProperty(navigator, 'locks')
   tab().stop()
   expect(Source.all).toHaveLength(0)
+})
+
+it('tells every tab about boards, and that some changes may be missed', async () => {
+  const [first, second] = [tab(), tab()]
+  await settle()
+  open()[0]!.send('news')
+  const change = [{ project: '1', issues: ['5'] }]
+  open()[0]!.send('changed', JSON.stringify(change))
+  expect([first.boards, second.boards]).toEqual([[JSON.stringify(change)], [JSON.stringify(change)]])
+  open()[0]!.fail(false)
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(first.boards).toHaveLength(1) // not connected yet
+  open()[0]!.send('news')
+  expect([first.boards.at(-1), second.boards.at(-1)]).toEqual(['[]', '[]'])
+  expect([first.boards, second.boards].map((b) => b.length)).toEqual([2, 2])
+  first.stop()
+  second.stop()
 })

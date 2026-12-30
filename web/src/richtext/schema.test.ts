@@ -1,7 +1,8 @@
 import { EditorState, TextSelection } from 'prosemirror-state'
 import { describe, expect, it } from 'vitest'
-import { asAddress, currentLink, goBelow, insertPicture, setLink, typedMention, toggleList, toggleQuote } from './commands'
-import { textLength, type Doc, type Node } from './doc'
+import { addColumnAfter, deleteColumn } from 'prosemirror-tables'
+import { addTable, asAddress, currentLink, goBelow, insertBlock, setLink, typedMention, toggleList, toggleQuote } from './commands'
+import { textDirection, textLength, type Doc, type Node } from './doc'
 import { fromEditor, pictureNode, schema, toEditor } from './schema'
 
 const doc = (...content: Node[]) => ({ type: 'doc', version: 1, content }) as unknown as Doc
@@ -9,6 +10,8 @@ const t = (text: string, ...marks: Node['marks'] & object): Node => ({ type: 'te
 const p = (...content: Node[]): Node => ({ type: 'paragraph', content })
 const li = (...content: Node[]): Node => ({ type: 'listItem', content })
 const picture = (attrs: object = {}, id = '10000'): Node => ({ type: 'mediaSingle', attrs: { layout: 'center' }, content: [{ type: 'media', attrs: { type: 'file', id, collection: '', ...attrs } }] })
+const cell = (type: string, attrs: object, ...content: Node[]): Node => ({ type, ...(Object.keys(attrs).length > 0 && { attrs: { ...attrs } }), content })
+const table = (...rows: Node[][]): Node => ({ type: 'table', attrs: { isNumberColumnEnabled: true, localId: 'x' }, content: rows.map((content) => ({ type: 'tableRow', ...(content.length > 0 && { content }) })) })
 const link = (href: string) => ({ type: 'link', attrs: { href } })
 
 describe('a document that is opened and saved', () => {
@@ -21,6 +24,13 @@ describe('a document that is opened and saved', () => {
     ['code', { type: 'codeBlock', attrs: { language: 'go' }, content: [t('a\n\nb')] }],
     ['a divider', { type: 'rule' }],
     ['a table', { type: 'table', attrs: { layout: 'wide' }, content: [{ type: 'tableRow', content: [] }] }],
+    ['a table with everything', table([cell('tableHeader', { colspan: 2, colwidth: [100, 200], background: '#ffffff' }, p(t('a')))], [cell('tableCell', { rowspan: 2, colspan: 1 }, p(t('b')), { type: 'bulletList', content: [li(p(t('c')))] }), cell('tableCell', {}, picture())], [cell('tableCell', { colwidth: [1, 2] }, p(t('d')))])],
+    ['a row that the cells above fill', table([cell('tableCell', { rowspan: 2 }, p(t('a')))], [])],
+    ['a table that would be huge', table([cell('tableCell', { colspan: 1e9 }, p(t('a')))])],
+    ['a wide and long table', table(...Array.from({ length: 30 }, () => [cell('tableCell', { colspan: 1000 }, p(t('a')))]))],
+    ['a table with a wrong span', table([cell('tableCell', { colspan: '2' }, p(t('a')))])],
+    ['a cell that the editor could not keep', table([cell('tableCell', {}, t('no paragraph'))])],
+    ['a table in a table', table([cell('tableCell', {}, table([cell('tableCell', {}, p(t('a')))]))])],
     ['a picture', picture({ alt: 'A button' })],
     ['more on a picture', { ...picture({ width: 20, occurrenceKey: 'x' }), attrs: { layout: 'wide', width: 50 }, marks: [{ type: 'border' }] }],
     ['a picture with an empty text', picture({ alt: '' })],
@@ -35,6 +45,16 @@ describe('a document that is opened and saved', () => {
   ])('keeps %s', (_name, node) => {
     const before = doc(node, p(t('End')))
     expect(fromEditor(toEditor(before)!)).toEqual(before)
+  })
+
+  it('puts a paragraph into an empty cell, and leaves the rest', () => {
+    const saved = fromEditor(toEditor(doc(table([{ type: 'tableCell', attrs: { background: '#ff0000' } }], [cell('tableCell', {}, p(t('a')))])))!)
+    expect(saved).toEqual(doc(table([cell('tableCell', { background: '#ff0000' }, { type: 'paragraph' })], [cell('tableCell', {}, p(t('a')))])))
+  })
+
+  it('fills a short row at its end', () => {
+    const [a, b, c] = ['a', 'b', 'c'].map((text) => cell('tableCell', {}, p(t(text)))) as [Node, Node, Node]
+    expect(fromEditor(toEditor(doc(table([a], [b, c])))!)).toEqual(doc(table([a, cell('tableCell', {}, { type: 'paragraph' })], [b, c])))
   })
 
   it('loses only empty lines at its end', () => {
@@ -80,7 +100,7 @@ it('turns lists and quotes on, over and off', () => {
 })
 
 it('puts a picture below the line, or above an empty one', () => {
-  const put = (content: Doc, pos: number) => fromEditor(insertPicture(select(content, pos), pos, pictureNode(picture())).tr.doc)
+  const put = (content: Doc, pos: number) => fromEditor(insertBlock(select(content, pos), pos, pictureNode(picture())).tr.doc)
   expect(put(doc(p(t('ab')), p(t('c'))), 2)).toEqual(doc(p(t('ab')), picture(), p(t('c'))))
   expect(put(doc(p(t('a')), { type: 'paragraph' }), 4)).toEqual(doc(p(t('a')), picture()))
   expect(put(doc({ type: 'bulletList', content: [li(p(t('a')))] }), 4)).toEqual(doc({ type: 'bulletList', content: [li(p(t('a')), picture())] }))
@@ -88,7 +108,7 @@ it('puts a picture below the line, or above an empty one', () => {
 })
 
 it('leaves the cursor where it was, with a line below the picture', () => {
-  const { tr, at } = insertPicture(select(doc(p(t('ab'))), 2), 2, pictureNode(picture()))
+  const { tr, at } = insertBlock(select(doc(p(t('ab'))), 2), 2, pictureNode(picture()))
   expect([at, tr.selection.from, tr.doc.childCount]).toEqual([4, 2, 3])
   expect(goBelow(EditorState.create({ doc: tr.doc }), at).selection.from).toBe(6)
 })
@@ -98,6 +118,27 @@ it('changes only the description of a picture', () => {
   const saved = (alt: string) => fromEditor(state.tr.setNodeAttribute(0, 'alt', alt).doc)
   expect(saved('New')).toEqual(doc(picture({ alt: 'New', width: 20 }), p(t('a'))))
   expect(saved('')).toEqual(doc(picture({ width: 20 }), p(t('a'))))
+})
+
+it('adds a table with headings, but not into another one', () => {
+  const state = run(select(doc(p(t('a'))), 2), addTable)
+  const empty = (type: string) => ({ type: 'tableRow', content: [1, 2, 3].map(() => cell(type, {}, { type: 'paragraph' })) })
+  expect(fromEditor(state.doc)).toEqual(doc(p(t('a')), { type: 'table', content: [empty('tableHeader'), empty('tableCell'), empty('tableCell')] }))
+  expect(state.selection.$from.node(-1).type.name).toBe('tableHeader')
+  expect(addTable(state)).toBe(false)
+})
+
+it('keeps merged cells whole when rows and columns change', () => {
+  const merged = doc(table([cell('tableCell', { colspan: 2, background: '#ff0000' }, p(t('a')))], [cell('tableCell', {}, p(t('b'))), cell('tableCell', {}, p(t('c')))]))
+  const inB = select(merged, 11)
+  expect(inB.selection.$from.parent.textContent).toBe('b')
+  const first = (state: EditorState) => (fromEditor(state.doc) as unknown as Node).content![0]!.content![0]!.content![0]!.attrs
+  expect(first(run(inB, addColumnAfter))).toEqual({ colspan: 3, background: '#ff0000' })
+  expect(first(run(inB, deleteColumn))).toEqual({ colspan: 1, background: '#ff0000' })
+})
+
+it('takes the direction from the first letter', () => {
+  expect(['1. שלום a', '(a) שלום', '12', 'مرحبا'].map(textDirection)).toEqual(['rtl', 'ltr', undefined, 'rtl'])
 })
 
 it('completes addresses, and refuses what is not one', () => {

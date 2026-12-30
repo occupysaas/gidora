@@ -102,3 +102,64 @@ for (const [locale, theme] of [['en', 'dark'], ['de', 'light'], ['he', 'light']]
     await checkPage(page)
   })
 }
+
+/** This server has no mail server, so what it offers and answers is made up. */
+async function withLinks(page: Page, status = 204) {
+  await page.route('**/rest/gidora/1/oidc', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...await response.json(), forgotten: true } })
+  })
+  const asked: unknown[] = []
+  await page.route('**/rest/gidora/1/password/forgotten', (route) => {
+    asked.push(route.request().postDataJSON())
+    return route.fulfill(status === 204 ? { status } : { status, json: { errorMessages: [], errors: {} } })
+  })
+  return asked
+}
+
+test('someone who forgot their password asks for a link', async ({ page }) => {
+  const asked = await withLinks(page)
+  await open(page, '/sign-in')
+  await checkPage(page)
+  await page.getByRole('link', { name: 'Forgot your password?' }).press('Enter')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Forgot your password?')
+  await checkPage(page)
+  await page.getByRole('button', { name: 'Send link' }).click()
+  await expect(page.getByLabel('Email address')).toBeFocused()
+  await expect(page.getByLabel('Email address')).toHaveAccessibleDescription('Enter your email address.')
+  await page.getByLabel('Email address').fill(' mei@example.com ')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('main').getByRole('status')).toContainText('If mei@example.com belongs to an account, an email is on its way.')
+  expect(asked).toEqual([{ email: 'mei@example.com', language: 'en' }])
+  await checkPage(page)
+  await page.getByRole('link', { name: 'Back to signing in' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in')
+})
+
+for (const [status, message] of [[429, 'Too many attempts. Wait 15 minutes, then try again.'], [409, 'This server can’t send links for passwords. Ask an administrator for one.'], [500, 'Something went wrong. Check your connection, then try again.']] as const) {
+  test(`asking for a link says what is wrong after ${status}`, async ({ page }) => {
+    await withLinks(page, status)
+    await open(page, '/forgotten-password')
+    await page.getByLabel('Email address').fill('mei@example.com')
+    await page.getByRole('button', { name: 'Send link' }).click()
+    await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible()
+    await expect(page.getByRole('main').getByRole('status')).toHaveText('')
+  })
+}
+
+test('a link that ended leads to a new one, but only if the server can send it', async ({ page }) => {
+  await open(page, '/sign-in')
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Forgot your password?' })).toHaveCount(0)
+  await open(page, '/password#ENDED')
+  const save = async () => {
+    await page.getByLabel('New password').fill('a long enough password')
+    await page.getByRole('button', { name: 'Save' }).click()
+  }
+  await save()
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('This link is invalid or expired. Ask an administrator for a new one.')
+  await withLinks(page)
+  await save()
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('This link is invalid or expired.')
+  await checkPage(page)
+})

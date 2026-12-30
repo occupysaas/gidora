@@ -66,7 +66,7 @@ test('the order stays right around cards that aren’t loaded', async ({ page, i
   await page.route('**/rest/api/3/issue/1001', (route) => route.fulfill({ json: { id: '1001', key: `${key}-1001`, fields: { summary: 'Card', status: { id: '2', name: 'In Progress' } } } }))
   await open(page, `/board?project=${key}`)
   const dialog = page.getByRole('dialog')
-  await page.getByRole('button', { name: `Move ${key}-1001`, exact: true }).click()
+  await page.getByRole('button', { name: `Move ${key}-1001`, exact: true }).press('Enter')
   await expect(dialog.getByLabel('Position').getByRole('option', { name: 'Bottom' })).toHaveCount(1)
   await dialog.getByLabel('Status').selectOption({ label: 'In Progress' })
   // Its end isn't loaded, so nothing can go there.

@@ -28,7 +28,8 @@ Gidora server that nobody uses yet.
 3. Enter email addresses for people whose address Jira hides. Whoever has no account in Gidora gets
    an inactive one, so nobody gains access by accident.
 4. Start the import. It continues when you close the browser. Until it is finished, only server
-   administrators see the project.
+   administrators see the project. Watchers and web links take most of the time, because Jira gives
+   them for one issue at a time: about 20 minutes for 3,000 issues.
 
 After a restart of Gidora, enter the token again and choose **Resume**. Nothing is imported twice.
 
@@ -63,7 +64,7 @@ Files first go into the database. If you store them in a bucket, the server move
 | Epics and sub-tasks | Keep their parent if it is in the same project. A sub-task whose parent isn't there becomes a Task |
 | Links between issues | Come over. Links between two projects appear once both are imported, also on different days. Missing link types are added |
 | Work logs, estimates, votes, links to web pages | The same. Restricted work logs follow the rule for comments. A vote counts once the account is active |
-| Order on the board, levels above epics | Stay behind |
+| Order on the board, levels above epics, colors and status of epics | Stay behind |
 | Workflow rules, permissions, filters, dashboards, automation | Stay behind |
 
 Names and choices of custom fields are visible in other projects too. Gidora keeps

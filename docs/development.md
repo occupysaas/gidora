@@ -10,49 +10,31 @@ the other system.
 
 ## Set it up
 
-1. A server administrator registers a program as in [Connect a program](oauth.md) and allows
-   **Send development information** (`send:gidora-development`) and `offline_access`.
-2. A person opens the program's address for signing in and agrees. The program can link
-   only issues that this person can see. An account made for this purpose is a good choice.
-3. The program keeps the refresh token.
+1. A server administrator registers a confidential program as in [Connect a program](oauth.md), gives it
+   [an account of its own](oauth.md#an-account-of-its-own) and allows **Send development information**
+   (`send:gidora-development`).
+2. The administrator adds the program's account to the projects. The program can link only issues that this
+   account can see, so a role that may only look is enough.
+3. Keep the client ID and the secret where your CI keeps its secrets.
 
 A personal access token doesn't work here: the data belongs to a program. It can read and delete only
-what it sent itself. If the person takes the access back, or the program is turned off, what it sent stays.
+what it sent itself. If the program is turned off, what it sent stays.
 Deleting the program deletes it too.
 
-## Keep the token
+## Get a token
 
-An access token lasts an hour. Each renewal gives a new refresh token, and the old one ends. So the
-place that renews must be able to save the new one, and only one renewal may run at a time.
-
-**Secrets of a CI job usually can't be changed by the job.** So don't put the refresh token there. Keep it on a machine
-of your own, such as a self-hosted runner, and let jobs on it use this script. It needs `curl`, `jq` and `flock`.
+A job asks for a token when it needs one. The token works for an hour. This needs `curl` and `jq`, and `$CLIENT_ID` and
+`$CLIENT_SECRET` from the secrets of your CI.
 
 ```sh
-#!/bin/sh
-# gidora-token: prints an access token. The directory must belong to the runner only (chmod 700).
-set -eu
-site=https://tracker.example.org
-client=example-program
-cd /var/lib/gidora-token
-umask 077
-exec 9> lock
-flock 9
-if [ -z "$(find access -mmin -50 2>/dev/null)" ]; then
-  curl -fsS "$site/oauth/token" -d grant_type=refresh_token -d client_id="$client" \
-    --data-urlencode refresh_token@refresh > reply
-  jq -ej .refresh_token reply > refresh.new
-  jq -ej .access_token reply > access.new
-  mv refresh.new refresh
-  mv access.new access
-  rm reply
-fi
-cat access
+token=$(curl -fsS https://tracker.example.org/oauth/token -u "$CLIENT_ID:$CLIENT_SECRET" \
+  -d grant_type=client_credentials | jq -er .access_token)
 ```
 
-Write the first refresh token to the file `refresh`, without a line break at the end (`printf %s`). Every job that
-runs on this machine can use the token, so don't run code of strangers there. If a reply gets lost, a person has
-to agree again.
+Every job that can read the secret can use the program's access, so don't give it to jobs that run code of strangers.
+
+A program can also send for a person who agreed, as in [Ask for access](oauth.md#ask-for-access). Then it links
+only what that person sees, and it has to save a new refresh token after each renewal.
 
 ## Send a build
 
@@ -64,12 +46,12 @@ keys=$(printf %s "$BRANCH" | grep -oE '[A-Z][A-Z0-9_]+-[0-9]+' | sort -u | jq -R
 jq -n --argjson keys "$keys" --argjson run "$RUN" --arg url "$RUN_URL" '{builds: [{
   pipelineId: "main", displayName: "Tests", buildNumber: $run, updateSequenceNumber: (now * 1000 | floor),
   state: "successful", lastUpdated: (now | todate), url: $url, issueKeys: $keys }]}' |
-  curl -fsS https://tracker.example.org/rest/builds/0.1/bulk -H "Authorization: Bearer $(gidora-token)" \
+  curl -fsS https://tracker.example.org/rest/builds/0.1/bulk -H "Authorization: Bearer $token" \
     -H 'Content-Type: application/json' --data-binary @-
 ```
 
 The answer lists the build under `acceptedBuilds` or, with a reason, under `rejectedBuilds`. It **doesn't say whether an issue
-exists** or whether the person can see it.
+exists** or whether the program's account can see it.
 
 - `updateSequenceNumber` decides which update is newer. An older one never replaces a newer one, and sending the same
   again changes nothing.

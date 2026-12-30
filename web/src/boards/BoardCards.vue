@@ -7,6 +7,7 @@ import TransitionDialog from '../issues/TransitionDialog.vue'
 import { useNames } from '../issues/names'
 import TypeName from '../issues/TypeName.vue'
 import PriorityName from '../issues/PriorityName.vue'
+import PersonPicture from '../people/PersonPicture.vue'
 import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
 import EmptyState from '../ui/EmptyState.vue'
@@ -18,7 +19,7 @@ import { estimateOf, useEstimates, type EstimateField, type Sums } from './estim
 import { holds, inColumn, isSubtask, useMoves, type Card, type Column, type Move, type Status } from './moves'
 
 const props = defineProps<{ issues: Card[]; columns: Column[]; boardId: number; backlog: boolean; filtered?: boolean; counts?: Record<string, number>; outside: Status[]; sprints: boolean; hasMore: Record<string, boolean>; schedule: boolean; transitionAll: boolean; transitionIds: Set<string>; notice?: string; estimate?: EstimateField; sums?: Sums; mayEstimate?: boolean; fits?: (card: Card) => Promise<boolean> }>()
-const emit = defineEmits<{ refresh: []; changed: [] }>()
+const emit = defineEmits<{ refresh: []; changed: []; open: [key: string] }>()
 const canMove = (card: Card) => props.backlog ? props.schedule : props.transitionAll || props.transitionIds.has(card.id!)
 /** On the board, a sub-task has the place of its parent. In the backlog there are only those that lost theirs. */
 const stays = (card: Card) => !props.backlog && isSubtask(card)
@@ -32,7 +33,7 @@ const lists = useTemplateRef<HTMLElement>('lists')
 const sections = computed(() => props.backlog && props.sprints)
 const active = ref(props.columns[0]!.id)
 const moveDialog = useTemplateRef('moveDialog')
-const { cards, append, submit: enqueue, choices, message, error } = useMoves(
+const { cards, append, replace, submit: enqueue, choices, moving, steps, message, error } = useMoves(
   props.issues, props.boardId, props.backlog, props.sprints, focus,
   (key, fields, move) => moveDialog.value!.show(key, fields, move),
   () => emit('refresh'), () => emit('changed'), props.fits,
@@ -82,6 +83,23 @@ watch(() => props.issues, (page) => {
   const first = added[0]
   if (first) void focusCard(first)
 })
+
+/** Shows what others changed. What has the focus keeps it, or its place does. */
+async function renew(all: Card[]) {
+  const at = document.activeElement
+  const inside = at instanceof HTMLElement && at !== board.value && !!board.value?.contains(at)
+  const card = at?.closest<HTMLElement>('[data-card]')?.dataset.card
+  replace(all)
+  came.value = {}
+  arrived(all)
+  estimated.value = {}
+  await nextTick()
+  if (!inside || document.activeElement === at) return
+  // Moving an element takes the focus from it.
+  if (at.isConnected && at.checkVisibility()) return at.focus({ preventScroll: true })
+  const again = card && board.value?.querySelector<HTMLElement>(`[data-card="${CSS.escape(card)}"] a`)
+  ;(again || board.value)?.focus({ preventScroll: true })
+}
 
 async function focusCard(card?: Card) {
   await nextTick()
@@ -173,6 +191,8 @@ async function apply() {
 
 // Dropping only says which column. Ask if several of its statuses are possible.
 const asking = ref(false)
+/** Drops whose statuses are being asked for. */
+const paused = ref(0)
 const waiting = shallowRef<Move>()
 const possible = shallowRef<Status[]>([])
 const answer = ref('')
@@ -184,7 +204,8 @@ async function dropped(move: Move) {
     error.value = t('board.failed', { key: card.key, reason: t('board.noStatus') })
     return
   }
-  const found = await choices(card, move.column.statuses)
+  paused.value++
+  const found = await choices(card, move.column.statuses).finally(() => paused.value--)
   if (found.length === 1) return submit({ ...move, status: found[0] })
   if (!found.length || open.value || asking.value) return
   waiting.value = move
@@ -202,6 +223,7 @@ async function answered() {
 const estimated = ref<Record<string, number | null>>({})
 const points = (card: Card) => props.estimate && (card.id! in estimated.value ? estimated.value[card.id!] : estimateOf(card, props.estimate))
 const estimating = ref(false)
+let estimatesSaved = 0
 const toEstimate = shallowRef<{ id: string; key: string; value?: number | null }>()
 function askEstimate(card: Card) {
   toEstimate.value = { id: card.id!, key: card.key!, value: points(card) }
@@ -209,16 +231,31 @@ function askEstimate(card: Card) {
 }
 function saveEstimate(issue: { id: string; key: string }, value: number | null) {
   estimated.value[issue.id] = value
+  estimatesSaved++
   error.value = ''
   message.value = t('estimate.changed', { key: issue.key })
   emit('changed')
 }
 
-const { press, dragging, drop, before, start, track, finish, cancel, click } = useDrag(cards, groups, lists, dropped)
+/** A plain click opens the ticket over the board. Others, such as for a new tab, open its page. */
+function openTicket(event: MouseEvent, card: Card) {
+  event.preventDefault()
+  emit('open', card.key!)
+}
+
+const { press, dragging, drop, before, start, track, finish, cancel, click, touch, menu } = useDrag(cards, groups, lists, dropped)
+
+defineExpose({
+  renew,
+  /** Whether someone is in the middle of something here. */
+  busy: () => moving() || !!press.value || open.value || asking.value || estimating.value || !!choosing.value || paused.value > 0,
+  /** Changes whenever something was done here. */
+  steps: () => steps() + estimatesSaved,
+})
 </script>
 
 <template>
-  <div ref="board" tabindex="-1" @pointermove="track" @pointerup="finish" @pointercancel="cancel" @lostpointercapture="cancel" @click.capture="click">
+  <div ref="board" tabindex="-1" @pointermove="track" @pointerup="finish" @pointercancel="cancel" @lostpointercapture="cancel" @click.capture="click" @touchmove="touch" @contextmenu="menu">
     <p role="status" class="sr-only">{{ message }}</p>
     <p role="alert" class="sticky top-0 z-10 bg-bg font-bold text-accent wrap-anywhere">{{ error }}</p>
     <p v-if="hiddenCount" class="mb-4 border-s-4 border-rule ps-3 font-bold wrap-anywhere">
@@ -248,9 +285,9 @@ const { press, dragging, drop, before, start, track, finish, cancel, click } = u
         <ol v-if="column.cards.length" class="grid gap-3">
           <li v-for="card in column.cards" :key="card.id" :data-card="card.id"
             class="relative min-w-0 select-none rounded border border-hair hover:border-accent"
-            :class="{ 'flex flex-wrap items-center': backlog, 'opacity-50': dragging && press?.card.id === card.id }" @pointerdown="canMove(card) && start($event, card)">
+            :class="{ 'flex flex-wrap items-center': backlog, 'cursor-grab [-webkit-touch-callout:none]': canMove(card), 'opacity-50': dragging && press?.card.id === card.id }" @pointerdown="canMove(card) && start($event, card)">
             <span v-if="schedule && before === card" class="absolute inset-x-0 -top-2 border-t-4 border-accent"></span>
-            <RouterLink :to="`/browse/${card.key}`" draggable="false" class="group grid min-h-11 min-w-0 items-center gap-2 p-3 wrap-anywhere"
+            <RouterLink :to="`/browse/${card.key}`" draggable="false" @click.capture.exact="openTicket($event, card)" class="group grid min-h-11 min-w-0 items-center gap-2 p-3 wrap-anywhere"
               :class="{ 'grow basis-96 lg:grid-cols-[7rem_2fr_1fr_1fr]': backlog }">
               <span class="font-bold text-accent group-hover:underline"><bdi>{{ card.key }}</bdi></span>
               <span class="text-lg font-bold leading-tight"><bdi>{{ card.fields?.summary }}</bdi><SecurityTag :name="card.fields?.security?.name" /></span>
@@ -261,13 +298,16 @@ const { press, dragging, drop, before, start, track, finish, cancel, click } = u
                 <span v-if="card.fields?.parent" class="min-w-0 rounded border border-rule px-2"><span class="sr-only">{{ t('parent.title') }} </span><bdi>{{ isSubtask(card) ? card.fields.parent.key : card.fields.parent.fields?.summary }}</bdi></span>
                 <span v-if="points(card) != null" class="min-w-0 rounded bg-tag px-2">{{ show(points(card)!) }}</span>
               </span>
-              <span class="text-muted"><span class="sr-only">{{ t('issue.assignee') }} </span><bdi>{{ card.fields?.assignee?.displayName ?? t('issue.nobody') }}</bdi></span>
+              <span class="text-muted"><span class="sr-only">{{ t('issue.assignee') }} </span><PersonPicture :person="card.fields?.assignee" /><bdi>{{ card.fields?.assignee?.displayName ?? t('issue.nobody') }}</bdi></span>
             </RouterLink>
-            <div v-if="canMove(card) || mayEstimate" class="flex min-w-0 flex-wrap gap-2 px-3 pb-3" :class="{ 'pt-3': backlog }">
-              <AppButton v-if="canMove(card)" data-drag class="touch-none cursor-grab" :aria-label="t('board.moveCard', { key: card.key })" @click="choose(card)">
-                {{ t('board.move') }}
-              </AppButton>
-              <span v-if="choosing === card.id" role="status">{{ t('state.loading') }}</span>
+            <!-- Cards are dragged. This is for keyboards and screen readers, and shows when it has the focus. -->
+            <div v-if="canMove(card)" class="sr-only focus-within:not-sr-only">
+              <div class="px-3 pb-3" :class="{ 'pt-3': backlog }">
+                <AppButton data-move :aria-label="t('board.moveCard', { key: card.key })" @click="choose(card)">{{ t('board.move') }}</AppButton>
+                <span v-if="choosing === card.id" role="status">{{ t('state.loading') }}</span>
+              </div>
+            </div>
+            <div v-if="(backlog && !sprints && canMove(card)) || mayEstimate" class="flex min-w-0 flex-wrap gap-2 px-3 pb-3" :class="{ 'pt-3': backlog }">
               <AppButton v-if="backlog && !sprints && canMove(card)" :aria-label="t('backlog.moveCard', { key: card.key })" @click="transfer(card)">
                 {{ t('backlog.toBoard') }}
               </AppButton>

@@ -1,13 +1,15 @@
 # Connect a program to Gidora
 
+[Write a program](example-program.md) explains a small one that works, step by step.
+
 In People, open **OAuth programs** as a server administrator. Add the name,
 a description, the full return addresses and the permissions the program
 may request. Use HTTPS. A native program can use HTTP on 127.0.0.1 or
 [::1] with a port chosen when it starts. Keep the path and query identical.
 
 Choose confidential only for a program that can protect a secret on a
-server. Copy its secret when shown. Renewing it stops the old secret
-immediately. Editing, disabling or deleting the registration ends all
+server. Copy its secret when shown. When renewing it, choose whether the
+old secret stops immediately or works for another 24 hours. Editing, disabling or deleting the registration ends all
 access. A person can also revoke access from Account.
 
 ## Ask for access
@@ -56,10 +58,30 @@ start authorization again. Reusing a spent code or an old refresh token
 can revoke the entire grant. Revoking either token ends the grant too.
 After 90 idle days the person must authorize again.
 
+## An account of its own
+
+A build server or a script that runs at night shouldn't depend on a person's access. Check **Give the
+program an account of its own** when you add or edit a confidential program. It needs no return address then.
+Next, add its account to projects or groups as you add a person. Without a role it sees only what everyone
+sees. It can't sign in to the web app, become a server administrator or get email.
+
+```sh
+curl "$site/oauth/token" -u "$client:$secret" -d grant_type=client_credentials
+```
+
+The answer has an `access_token` for an hour and no refresh token. Ask again when it ends. Leave out `scope` to get all
+permissions of the program, or name fewer. Changes carry the program's name.
+
+To replace the secret without a break, renew it with **Keep the old secret working for 24 hours** and change it
+where the program runs. After a leak, renew it without that choice.
+
+Turning the program off ends its access and deactivates the account. Deleting it leaves the account deactivated,
+because issues can name it.
+
 ## Choose permissions
 
 Ask for the smallest set that works. Read and write are separate.
-The person must still have permission for each operation.
+The person, or the program's own account, must still have permission for each operation.
 
 | Scope | Use |
 | --- | --- |
@@ -70,10 +92,29 @@ The person must still have permission for each operation.
 | manage:jira-configuration | Manage configuration, permissions and project creation or deletion |
 | manage:jira-webhook | Manage webhooks, including delivery to other sites |
 | send:gidora-development | [Send commits, builds and deployments](development.md), and read or delete what this program sent |
+| send:gidora-cards | [Show a card](#show-a-card-on-an-issue) on issues, and change or remove it |
 | offline_access | Renew access without another browser visit |
 
 See the [operation table](../internal/auth/oauth_scopes.go) for exact
 requirements. A closed operation cannot use a program's delegated identity.
+
+## Show a card on an issue
+
+A program can show one small card on an issue, for example whether an invoice is paid. It needs `send:gidora-cards`, and its
+account must see the issue. Everyone who sees the issue sees the card, so send only what all of them may read.
+
+```sh
+curl -X PUT "$site/rest/gidora/1/issue/DEMO-1/card" -H "Authorization: Bearer $token" \
+  -H 'Content-Type: application/json' -d '{
+    "title": "Invoice 4711", "state": "attention", "url": "https://books.example.org/4711",
+    "lines": [{"name": "Amount", "value": "120 €"}, {"name": "Due", "value": "31 December"}]
+  }'
+```
+
+Only `title` is required. `state` is `good`, `inProgress`, `attention` or `problem`. There can be ten lines. All of it is plain
+text. Sending again replaces the card, `GET` returns it and `DELETE` removes it. The card doesn't change
+the issue's history or update time, and nobody is notified. It stays while the program is turned off, and goes when the program
+is deleted.
 
 ## Program webhooks
 
@@ -100,7 +141,9 @@ Each person can allow five webhooks per program, with 100 across the program.
 GET the same path to list them. PUT `{"webhookIds":[42]}` to
 `/rest/api/3/webhook/refresh` before expiry to get another 30 days. DELETE
 with the same body at `/rest/api/3/webhook` to remove them. Access token
-renewal leaves subscriptions and signing keys in place. Withdrawing access
+renewal leaves subscriptions and signing keys in place. So does signing in again
+with permissions that the person has already given, which a confidential program
+gets without another question. Delete old subscriptions before using a new address. Withdrawing access
 ends them immediately. A request already sent may arrive.
 
 For each registration, compute HMAC-SHA256 with the access token itself

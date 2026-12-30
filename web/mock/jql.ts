@@ -34,7 +34,8 @@ function personId(state: State, value: string) {
 
 function issueKeys(state: State, issue: MockIssue) {
   const former = state.projects.find(p => p.id === issue.projectId)?.formerKeys ?? []
-  return [issue.key, issue.id, ...former.map(k => k + '-' + issue.key.split('-')[1])]
+  const moved = (issue.former ?? []).map(f => state.projects.find(p => p.id === f.project)?.key + '-' + f.number)
+  return [issue.key, issue.id, ...moved, ...former.map(k => k + '-' + issue.key.split('-')[1])]
 }
 
 function levelIds(state: State, value: string) {

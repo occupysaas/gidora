@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { collator } from '../i18n'
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Schemas } from '../api/client'
+import TicketDialog from '../issues/TicketDialog.vue'
 import { catchFocus } from '../app/focus'
 import { pageTitle } from '../app/title'
+import { useChanges } from '../app/changes'
+import { hasUnsaved } from '../app/unsaved'
 import { useNames } from '../issues/names'
 import { usePermissions } from '../projects/permissions'
 import { useSessionStore } from '../stores/session'
@@ -47,6 +50,8 @@ const limit = 1000
 // By column. A backlog without sprints and a small board have one list, under the ID of `everything`.
 const next = ref<Record<string, string | undefined>>({})
 const large = ref(false)
+/** How many cards came for each list. */
+const shown = ref<Record<string, number>>({})
 // Issues on the server by status. Only a large board needs them.
 const counts = shallowRef<Record<string, number>>({})
 const outside = shallowRef<Status[]>([])
@@ -68,6 +73,25 @@ const selection = computed(() => String(route.query.quick ?? ''))
 const quick = shallowRef<Schemas['BoardQuickFilter'][]>([])
 const selected = shallowRef<number[]>([])
 const quickFailed = ref(false)
+// The ticket in the dialog over this page.
+const ticket = computed(() => String(route.query.issue ?? ''))
+const openTicket = (key: string) => router.push({ query: { ...route.query, issue: key } })
+async function ticketClosed(changed: boolean) {
+  const key = ticket.value || lastTicket
+  if (ticket.value) {
+    const query = { ...route.query, issue: undefined, activity: undefined }
+    // Go back to the entry before it, or a second Back would open it again.
+    if (history.state?.back === router.resolve({ query }).fullPath) router.back()
+    else await router.replace({ query })
+  }
+  const card = `[data-card] a[href="/browse/${CSS.escape(key)}"]`
+  if (changed) {
+    after = { notice: '', id: 0, card }
+    retry.value++
+  } else void catchFocus(() => document.querySelector<HTMLElement>(card) ?? document.querySelector<HTMLElement>('main h1'))
+}
+let lastTicket = ''
+watch(ticket, (key) => { if (key) lastTicket = key }, { immediate: true })
 let restoreFocus = ''
 function toggle(id: number) {
   restoreFocus = '#quick-toggle-' + id
@@ -130,7 +154,9 @@ async function recount() {
   sums.value = fresh
 }
 
-async function load(key: string, signal: AbortSignal, quiet = false) {
+/** Reads everything. With `held`, nothing changes on the page if that says so
+ * afterwards, and the answer is false. */
+async function load(key: string, signal: AbortSignal, quiet = false, held?: () => boolean): Promise<boolean | void> {
   if (!quiet) status.value = 'loading'
   if (!boards.value.length) {
     const all = await listBoards(signal)
@@ -161,7 +187,7 @@ async function load(key: string, signal: AbortSignal, quiet = false) {
   const board = asked.value ? all.find((b) => String(b.id) === asked.value) : last ?? all[0]
   const id = board === all[0] ? '' : board ? String(board.id) : asked.value
   if (key !== match.key || id !== asked.value) {
-    await router.replace({ query: { project: match.key, ...(id && { board: id }), ...(selection.value && { quick: selection.value }) } })
+    await router.replace({ query: { project: match.key, ...(id && { board: id }), ...(selection.value && { quick: selection.value }), ...(ticket.value && { issue: ticket.value }) } })
     return
   }
   localStorage.setItem(LAST, key)
@@ -187,6 +213,8 @@ async function load(key: string, signal: AbortSignal, quiet = false) {
   if (settings?.response.status === 404) return missing()
   if (settings && !settings.data || estimates && !estimates.data) throw new Error()
   if (choices?.response.status === 404) return missing()
+  if (held?.()) return false
+  if (held && !choices?.data) throw new Error()
   quick.value = (choices?.data?.values ?? []) as Schemas['BoardQuickFilter'][]
   const requested = selection.value ? selection.value.split(',') : []
   selected.value = quick.value.filter((f) => f.jql && requested.includes(String(f.id))).map((f) => f.id)
@@ -217,7 +245,7 @@ async function load(key: string, signal: AbortSignal, quiet = false) {
   }
   const paged = backlog.value ? lists : many ? lists.filter((c) => c.statuses.length) : [everything]
   // Without its filter, a board has nothing to show.
-  const loadPages = () => Promise.all((works === 'unknown' || works === 'slow' ? [] : paged).map((column) => read(column, signal, undefined, counted?.field)))
+  const loadPages = () => Promise.all((works === 'unknown' || works === 'slow' ? [] : paged).map((column) => read(column, signal, undefined, counted?.field, held && shown.value[column.id])))
   const pages = await loadPages().catch((error) => {
     if (signal.aborted || error !== failedQuick) throw error
     quickFailed.value = true
@@ -231,7 +259,12 @@ async function load(key: string, signal: AbortSignal, quiet = false) {
     if (planned) throw new Error()
     return missing()
   }
+  if (held?.()) return false
   refresh++
+  const cards = unique(found.flatMap((page) => page.cards))
+  // Without the same lists as before, everything in them starts anew.
+  const same = !!held && !!view.value && hasSprints.value === planned && large.value === many && !filter.value === !works
+    && columns.value.map((c) => c.id).join() === lists.map((c) => c.id).join()
   filter.value = works
   estimate.value = counted?.field
   sums.value = counted?.sums
@@ -245,22 +278,45 @@ async function load(key: string, signal: AbortSignal, quiet = false) {
   next.value = Object.fromEntries(found.map((page) => [page.id, page.token]))
   loadingMore.value = {}
   moreFailed.value = {}
-  issues.value = unique(found.flatMap((page) => page.cards))
-  version.value++
+  shown.value = Object.fromEntries(found.map((page) => [page.id, page.cards.length]))
+  if (same) await view.value!.renew(cards)
+  else {
+    if (held && document.activeElement?.closest('[data-column]')) restoreFocus = 'main h1'
+    issues.value = cards
+    version.value++
+  }
   status.value = 'ready'
+  if (restoreFocus && held) void refocus()
+}
+
+// What others change. The page waits while someone is in the middle of something.
+const view = useTemplateRef('view')
+const held = () => status.value !== 'ready' || pending.value || busy.value || acting.value || !!ticket.value || !!view.value?.busy()
+  || Object.values(loadingMore.value).some(Boolean) || hasUnsaved() || !!document.querySelector('dialog[open]')
+useChanges(
+  ({ project }) => ['ready', 'noBoard'].includes(status.value) && project === siblings.value[0]?.projectId,
+  held,
+  async () => {
+    const current = signal
+    const steps = view.value?.steps()
+    const done = await load(wanted.value, current, true, () => current.aborted || held() || view.value?.steps() !== steps)
+    return done !== false || current.aborted
+  },
+)
+function refocus() {
+  const target = restoreFocus
+  restoreFocus = ''
+  return catchFocus(() => document.querySelector<HTMLElement>(target) ?? document.querySelector<HTMLElement>('main h1'))
 }
 watch([status, pending], ([state, waiting]) => {
-  if (restoreFocus && state === 'ready' && !waiting) {
-    const target = restoreFocus
-    restoreFocus = ''
-    void catchFocus(() => document.querySelector<HTMLElement>(target) ?? document.querySelector<HTMLElement>('main h1'))
-  }
+  if (restoreFocus && state === 'ready' && !waiting) void refocus()
 })
 const failedQuick = new Error()
 const unique = (cards: Card[]) => [...new Map(cards.map((card) => [card.id, card])).values()]
 
-/** Reads the next page of a list, or nothing if it's gone. */
-async function read({ id, place, statuses }: Column, signal: AbortSignal, token?: string, field = estimate.value) {
+/** Reads the next page of a list, or nothing if it's gone. With `count`, it reads
+ * pages until there are that many. */
+async function read({ id, place, statuses }: Column, signal: AbortSignal, token?: string, field = estimate.value, count = 0) {
   const endpoint = backlog.value ? '/rest/software/1.0/board/{boardId}/backlog' : '/rest/software/1.0/board/{boardId}/issue'
   const cards: Card[] = []
   let nextPageToken = token
@@ -287,7 +343,7 @@ async function read({ id, place, statuses }: Column, signal: AbortSignal, token?
     cards.push(...data.issues.map((card) => ({ ...card, place })))
     if (!data.isLast && (!data.issues.length || !data.nextPageToken || nextPageToken === data.nextPageToken)) throw new Error()
     nextPageToken = data.isLast ? undefined : data.nextPageToken
-  } while (!backlog.value && !id && nextPageToken)
+  } while ((!backlog.value && !id || cards.length < count) && nextPageToken)
   return { id, cards, token: nextPageToken }
 }
 
@@ -314,6 +370,7 @@ async function more(column: Column) {
       throw new Error()
     }
     next.value[id] = page.token
+    shown.value[id] = (shown.value[id] ?? 0) + page.cards.length
     issues.value = unique(page.cards)
   } catch (error) {
     if (current.aborted) return
@@ -344,7 +401,7 @@ function act(what: SprintAction, sprint?: Sprint) {
   acting.value = true
 }
 // Every list may be different now. Read them all, but leave the page as it is until then.
-let after: { notice: string; id: number; step?: number; completed?: boolean } | undefined
+let after: { notice: string; id: number; step?: number; completed?: boolean; card?: string } | undefined
 function acted(what: SprintAction, { id, name }: { id: number; name: string }) {
   after = { notice: t(sprintActions[what].done, { name }), id, completed: what === 'complete' }
   retry.value++
@@ -430,7 +487,7 @@ watch([wanted, retry, backlog, asked, selection], async ([key], _, cleanup) => {
     await nextTick()
     // At the first or last place, the button that was used is gone.
     const section = `[data-column="sprint-${done.id}"]`
-    void catchFocus(() => document.querySelector<HTMLElement>(`${section} [data-step="${done.step}"]`) ?? document.querySelector<HTMLElement>(`${section} h2`) ?? document.querySelector<HTMLElement>('main h1'))
+    void catchFocus(() => (done.card ? document.querySelector<HTMLElement>(done.card) : undefined) ?? document.querySelector<HTMLElement>(`${section} [data-step="${done.step}"]`) ?? document.querySelector<HTMLElement>(`${section} h2`) ?? document.querySelector<HTMLElement>('main h1'))
   } catch {
     if (!controller.signal.aborted) status.value = 'failed'
   } finally {
@@ -512,10 +569,10 @@ watch([wanted, status, title, boardId], ([key, state, title, id]) => {
         <AppButton v-if="mayManage" @click="showFinished(withoutFinished)">{{ t(withoutFinished ? 'backlog.showFinished' : 'backlog.leaveOut') }}</AppButton>
       </div>
       <p role="alert" class="font-bold text-accent">{{ failure }}</p>
-      <BoardCards :key="version" :issues="issues" :columns="columns" :board-id="boardId" :backlog="backlog" :counts="large || selected.length ? counts : undefined" :filtered="!!selected.length" :outside="outside" :sprints="hasSprints" :notice="notice"
+      <BoardCards ref="view" :key="version" :issues="issues" :columns="columns" :board-id="boardId" :backlog="backlog" :counts="large || selected.length ? counts : undefined" :filtered="!!selected.length" :outside="outside" :sprints="hasSprints" :notice="notice"
         :has-more="Object.fromEntries(columns.map((c) => [c.id, !!next[c.id]]))"
         :schedule="can('SCHEDULE_ISSUES')" :transition-all="can('TRANSITION_ISSUES')" :transition-ids="transitionIds"
-        :fits="!backlog && (filter || selected.length) ? fits : undefined" :estimate="estimate" :sums="sums" :may-estimate="backlog && !!estimate && can('EDIT_ISSUES')" @refresh="refreshMoves" @changed="changed">
+        :fits="!backlog && (filter || selected.length) ? fits : undefined" :estimate="estimate" :sums="sums" :may-estimate="backlog && !!estimate && can('EDIT_ISSUES')" @refresh="refreshMoves" @changed="changed" @open="openTicket">
         <template #header="{ column, count, estimate: sum }">
           <template v-for="s in sprints" :key="s.id">
             <SprintHeader v-if="s.id === column.place" :sprint="s" :count="count" :estimate="sum" :actions="mayManage ? [s.state === 'active' ? 'complete' : 'start', 'edit', 'delete'] : []" :steps="steps(s)" :report="s.state === 'active' ? reportOf(s.id) : undefined" @act="act($event, s)" @move="move(s, $event)" />
@@ -534,4 +591,5 @@ watch([wanted, status, title, boardId], ([key, state, title, id]) => {
     </template>
   </template>
   <SprintDialog v-model:open="acting" :action="action" :sprint="chosen" :sprints="sprints" :project="wanted" :board-id="boardId" :first="!hasSprints" :without-finished="withoutFinished" @done="acted" />
+  <TicketDialog :ticket="ticket" @close="ticketClosed" />
 </template>

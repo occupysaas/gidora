@@ -83,6 +83,9 @@ func (s *service) matches(w http.ResponseWriter, r *http.Request, u auth.User) e
 	return nil
 }
 
+// ownKey is SQL for the issue whose key, also a former one, is in $4.
+const ownKey = "(SELECT issue_with_key(upper(split_part($4,'-',1)), CASE WHEN split_part($4,'-',2) ~ '^[0-9]{1,18}$' THEN split_part($4,'-',2)::bigint END))"
+
 func (s *service) picker(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	p := r.URL.Query()
 	text, current, project, query := p.Get("query"), p.Get("currentIssueKey"), p.Get("currentProjectId"), p.Get("currentJQL")
@@ -116,14 +119,13 @@ func (s *service) picker(w http.ResponseWriter, r *http.Request, u auth.User) er
 		if current != "" && p.Get("showSubTaskParent") == "false" {
 			filter = "(" + filter + `) AND NOT EXISTS (
  SELECT FROM issues child JOIN issue_types kind ON kind.id=child.type_id
- WHERE kind.level=-1 AND child.parent_id=i.id AND child.project_id=project_with_key(upper(split_part($4,'-',1)))
- AND child.number::text=split_part($4,'-',2) AND ` + access.VisibleIssue("child", "$1") + " AND " + access.Listed("child") + ")"
+ WHERE kind.level=-1 AND child.parent_id=i.id AND child.id=` + ownKey + ` AND ` + access.VisibleIssue("child", "$1") + " AND " + access.Listed("child") + ")"
 		}
 		rows, err := tx.Query(ctx, `SELECT v.id,v.key,v.summary FROM (
  SELECT p.key||'-'||i.number AS key,i.* FROM issues i JOIN projects p ON p.id=i.project_id JOIN issue_types t ON t.id=i.type_id
  WHERE `+access.VisibleIssue("i", "$1")+" AND "+access.Listed("i")+`
  AND ($5::text='' OR p.id::text=$5)
- AND (p.id IS DISTINCT FROM (SELECT project_with_key(upper(split_part($4,'-',1)))) OR i.number::text<>split_part($4,'-',2))
+ AND i.id IS DISTINCT FROM `+ownKey+`
  AND (`+filter+")"+issuesWith(text), append([]any{ownPlan, u.AccountID}, b.args...)...)
 		if err != nil {
 			return err

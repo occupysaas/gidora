@@ -33,9 +33,9 @@ export function views(state: State, origin: string) {
   const user = (u: MockUser): S['User'] => ({
     self: `${api}/user?accountId=${u.accountId}`,
     accountId: u.accountId,
-    accountType: 'atlassian',
+    accountType: u.emailAddress ? 'atlassian' : 'app',
     displayName: u.displayName,
-    emailAddress: state.admins.has(state.me) || state.me === u.accountId ? u.emailAddress : undefined,
+    emailAddress: state.admins.has(state.me) || state.me === u.accountId ? u.emailAddress || undefined : undefined,
     active: u.active,
     timeZone: (state.admins.has(state.me) || state.me === u.accountId) && state.schedules.get(u.accountId)?.timeZone || 'UTC',
     avatarUrls: ownerLinks(api, 'user', u.accountId),
@@ -43,9 +43,9 @@ export function views(state: State, origin: string) {
   const userDetails = (u: MockUser): S['UserDetails'] => ({
     self: `${api}/user?accountId=${u.accountId}`,
     accountId: u.accountId,
-    accountType: 'atlassian',
+    accountType: u.emailAddress ? 'atlassian' : 'app',
     displayName: u.displayName,
-    emailAddress: state.admins.has(state.me) || state.me === u.accountId ? u.emailAddress : undefined,
+    emailAddress: state.admins.has(state.me) || state.me === u.accountId ? u.emailAddress || undefined : undefined,
     active: u.active,
     timeZone: (state.admins.has(state.me) || state.me === u.accountId) && state.schedules.get(u.accountId)?.timeZone || 'UTC',
     avatarUrls: ownerLinks(api, 'user', u.accountId),

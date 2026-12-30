@@ -26,13 +26,15 @@ const busy = ref(false)
 const message = ref('')
 const wrong = ref(false)
 const invalid = ref(false)
+// Whether people can ask for another link themselves.
+const again = ref(false)
 watchEffect(() => (dirty.value = !!(current.value || password.value)))
 useUnsaved(() => !!props.reset && dirty.value)
 
 async function save() {
   if (busy.value) return
   message.value = ''
-  wrong.value = false
+  wrong.value = again.value = false
   const length = [...password.value].length
   invalid.value = length < 12 || length > 128
   if (invalid.value) return focusError('#password-form')
@@ -51,7 +53,11 @@ async function save() {
       await router.replace('/sign-in')
     } else if (response.status === 429) message.value = 'signIn.limited'
     else if (response.status !== 400) message.value = response.status === 403 ? 'signIn.passwordsOff' : 'issue.saveFailed'
-    else if (props.reset) message.value = 'password.expired'
+    else if (props.reset) {
+      const { data } = await api.GET('/rest/gidora/1/oidc')
+      again.value = !!data?.forgotten
+      message.value = again.value ? 'password.ended' : 'password.expired'
+    }
     else {
       wrong.value = true
       void focusError('#password-form')
@@ -76,6 +82,7 @@ async function save() {
       </FormField>
       <AppButton v-if="reset" type="submit" variant="primary">{{ t('action.save') }}</AppButton>
       <p role="status" class="mt-2">{{ message && t(message) }}</p>
+      <RouterLink v-if="again" to="/forgotten-password" class="inline-flex min-h-11 items-center font-bold text-accent underline">{{ t('forgotten.again') }}</RouterLink>
     </form>
   </div>
 </template>

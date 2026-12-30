@@ -278,7 +278,7 @@ func TestEveryOperationNeedsSignIn(t *testing.T) {
 	s := newSite(t)
 	// Signing in, links from emails, and what the sign-in page shows. A wrong
 	// password also gets 401, so signIn isn't among them.
-	open := strings.Fields(`getServerInfo getAnnouncement getOidc startOidc finishOidc finishOidcAt finishSignOut getSession signOut resetPassword stopEmails
+	open := strings.Fields(`getServerInfo getAnnouncement getOidc startOidc finishOidc finishOidcAt finishSignOut getSession signOut resetPassword forgottenPassword stopEmails
 		getDynamicWebhooksForApp registerDynamicWebhooks deleteWebhookById getFailedWebhooks refreshWebhooks
 		getAllSystemAvatars getAvatarImageByType getAvatarImageByID getAllProjectTypes getProjectTypeByKey`)
 	for _, op := range operations(t) {

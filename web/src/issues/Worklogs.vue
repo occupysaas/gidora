@@ -2,8 +2,10 @@
 import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
+import { usePart } from '../app/changes'
 import { readTime, useDates } from '../app/dates'
 import { catchFocus, focusError, showMore } from '../app/focus'
+import PersonPicture from '../people/PersonPicture.vue'
 import { isBlank, textLength, type Doc } from '../richtext/doc'
 import RichText from '../richtext/RichText'
 import RichTextEditor from '../richtext/RichTextEditor.vue'
@@ -32,12 +34,13 @@ const session = useSessionStore()
 const path = '/rest/api/3/issue/{issueIdOrKey}/worklog'
 const one = `${path}/{id}` as const
 const root = useTemplateRef<HTMLElement>('root')
-const { items, total, failed, load } = usePaged<Work>(async startAt => {
+const { items, total, failed, load, renew } = usePaged<Work>(async startAt => {
   const { data, response } = await api.GET(path, { params: { path: { issueIdOrKey: props.issue }, query: { startAt, maxResults: 50 } } })
   if (response.status === 404) emit('changed')
   return data && { values: data.worklogs, total: data.total }
 })
 onMounted(() => load())
+usePart(() => renew(() => open.value))
 
 function allowed(action: string, entry: Work) {
   return props.can(action + '_ALL_WORKLOGS') || (entry.author?.accountId === session.user?.accountId && props.can(action + '_OWN_WORKLOGS'))
@@ -132,7 +135,7 @@ async function submit() {
     <template v-else>
       <ul>
         <li v-for="item in items" :key="item.id" class="mb-3 border-b border-hair pb-2 wrap-anywhere">
-          <p :id="'work-' + item.id"><bdi class="font-bold">{{ item.author?.displayName }}</bdi> · {{ formatTime(item.started!) }} · <bdi>{{ duration(item.timeSpentSeconds) }}</bdi></p>
+          <p :id="'work-' + item.id"><PersonPicture :person="item.author" /><bdi class="font-bold">{{ item.author?.displayName }}</bdi> · {{ formatTime(item.started!) }} · <bdi>{{ duration(item.timeSpentSeconds) }}</bdi></p>
           <p v-if="item.visibility" class="text-sm">{{ note(item.visibility) }}</p>
           <RichText v-if="item.comment" :doc="item.comment as Doc" />
           <div class="mt-1 flex flex-wrap gap-2">

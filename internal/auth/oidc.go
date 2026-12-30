@@ -49,7 +49,7 @@ func (s *Service) OIDCRoutes(mux *http.ServeMux, origin string, configs []OIDCCo
 		if err := s.DB.QueryRow(r.Context(), "SELECT passwords FROM sign_in_settings").Scan(&passwords); err != nil {
 			return err
 		}
-		httpapi.JSON(w, 200, map[string]any{"passwords": passwords, "providers": o.names()})
+		httpapi.JSON(w, 200, map[string]any{"passwords": passwords, "forgotten": passwords && s.Mail != nil, "providers": o.names()})
 		return nil
 	}))
 	mux.HandleFunc("GET "+oidcPath+"/start", httpapi.Handle(o.start))

@@ -3,6 +3,9 @@
 Gidora can tell other systems when something changes, such as a chat, a build server or a
 script of your own. It sends each event as JSON to an address that you choose.
 
+A program that people sign in to can [register its own](example-program.md). Everything below is about
+those of the whole site.
+
 Only server administrators manage webhooks: on the page **Webhooks**, which is linked from People, or
 with the API and an access token from their account page.
 

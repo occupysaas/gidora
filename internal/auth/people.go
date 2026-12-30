@@ -27,6 +27,7 @@ func (s *Service) PeopleRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+people+"/{accountId}/link", s.Require(signedInOnly(s.passwordLink)))
 	mux.HandleFunc("PUT /rest/gidora/1/password", s.Require(signedInOnly(s.changePassword)))
 	mux.HandleFunc("POST /rest/gidora/1/password", httpapi.Handle(s.resetPassword))
+	mux.HandleFunc("POST /rest/gidora/1/password/forgotten", httpapi.Handle(s.forgottenPassword))
 }
 
 var adminOnly = httpapi.Fail(403, "Only server administrators can manage accounts.")
@@ -157,7 +158,7 @@ func (s *Service) createPerson(w http.ResponseWriter, r *http.Request, u User) e
 
 func issueLink(ctx context.Context, tx pgx.Tx, id, token string) error {
 	done, err := tx.Exec(ctx, `UPDATE users SET reset_hash = $2, reset_until = clock_timestamp() + interval '168 hours'
-		WHERE account_id = $1 AND active`, id, hashSecret(token))
+		WHERE account_id = $1 AND active AND NOT program`, id, hashSecret(token))
 	if err == nil && done.RowsAffected() == 0 {
 		return missingPerson
 	}
@@ -192,6 +193,13 @@ func (s *Service) changeAccount(w http.ResponseWriter, r *http.Request, u User) 
 	}
 	ctx, id := r.Context(), r.PathValue("accountId")
 	err = s.administer(ctx, u, func(tx pgx.Tx) error {
+		var program bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM users WHERE account_id = $1 AND program)", id).Scan(&program); err != nil {
+			return err
+		}
+		if program {
+			return httpapi.Fail(400, "This is the account of a program. Change the program instead.")
+		}
 		if body.Active != nil {
 			if err := decideByHand(ctx, tx, id, *body.Active); err != nil {
 				return err
@@ -230,6 +238,7 @@ func (s *Service) changeAccount(w http.ResponseWriter, r *http.Request, u User) 
 func endAccess(ctx context.Context, tx pgx.Tx, id string) error {
 	for _, sql := range []string{
 		"UPDATE users SET reset_hash = NULL, reset_until = NULL WHERE account_id = $1",
+		"DELETE FROM password_requests WHERE account_id = $1",
 		"DELETE FROM sessions WHERE account_id = $1",
 		"DELETE FROM api_tokens WHERE account_id = $1",
 		"DELETE FROM oauth_grants WHERE account_id = $1",
@@ -304,11 +313,8 @@ func (s *Service) setPassword(w http.ResponseWriter, r *http.Request, password, 
 		}
 		var keep []byte
 		if id == "" {
-			err := tx.QueryRow(ctx, `SELECT account_id FROM users WHERE active AND reset_hash = $1 AND reset_until > clock_timestamp() FOR UPDATE`, hashSecret(token)).Scan(&id)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return errLink
-			}
-			if err != nil {
+			var err error
+			if id, err = linked(ctx, tx, token); err != nil {
 				return err
 			}
 		} else {
@@ -330,6 +336,9 @@ func (s *Service) setPassword(w http.ResponseWriter, r *http.Request, password, 
 			}
 		}
 		if _, err := tx.Exec(ctx, "UPDATE users SET password_hash = $2, reset_hash = NULL, reset_until = NULL WHERE account_id = $1", id, hashPassword(password)); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "DELETE FROM password_requests WHERE account_id = $1", id); err != nil {
 			return err
 		}
 		return endSessions(ctx, tx, id, keep)

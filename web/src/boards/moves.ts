@@ -82,12 +82,21 @@ export function useMoves(
   const error = ref('')
   useUnsaved(() => queue.value.length > 0)
 
-  const seen = new Set(initial.map((c) => c.id))
+  let seen = new Set(initial.map((c) => c.id))
+  /** Counts what happens here, so that a list read before it isn't shown after it. */
+  let steps = 0
   function append(page: Card[]) {
+    steps++
     const added = page.filter((c) => !seen.has(c.id))
     for (const card of added) seen.add(card.id)
     saved.value = saved.value.concat(added)
     return added
+  }
+
+  /** Shows what the server has now. Only while no move is waiting. */
+  function replace(all: Card[]) {
+    seen = new Set(all.map((c) => c.id))
+    saved.value = all
   }
 
   /** Takes a card away that the board no longer shows. */
@@ -100,6 +109,7 @@ export function useMoves(
   function submit(move: Move) {
     if (!cards.value.some((c) => c.id === move.card.id)) return
     error.value = message.value = ''
+    steps++
     queue.value = [...queue.value, move]
     focus(move)
     if (queue.value.length === 1) sending = send()
@@ -244,5 +254,6 @@ export function useMoves(
     // Refresh once the queue is empty. A quick filter can replace the lists.
     if (backlogChanged) changed()
   }
-  return { cards, append, submit, choices, message, error }
+  const moving = () => queue.value.length > 0
+  return { cards, append, replace, submit, choices, moving, steps: () => steps, message, error }
 }

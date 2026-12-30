@@ -12,6 +12,7 @@ import (
 	"github.com/occupysaas/gidora/internal/api"
 	"github.com/occupysaas/gidora/internal/auth"
 	"github.com/occupysaas/gidora/internal/fields"
+	"github.com/occupysaas/gidora/internal/httpapi"
 	"github.com/occupysaas/gidora/internal/metadata"
 )
 
@@ -65,22 +66,8 @@ func (i issue) checkScreen(ctx context.Context, tx pgx.Tx, u auth.User, in input
 		}
 		empty := !given
 		switch k {
-		case "assignee":
-			empty = i.assignee == nil
-		case "labels":
-			empty = len(i.labels) == 0
-		case "timetracking":
-			empty = i.original == nil && i.remaining == nil
-		case "components":
-			empty = len(i.components) == 0
-		case "versions":
-			empty = len(i.versions) == 0
-		case "fixVersions":
-			empty = len(i.fixVersions) == 0
-		case "duedate":
-			empty = i.due == nil
-		case "description":
-			empty = blankDocument(i.description)
+		case "assignee", "labels", "timetracking", "components", "versions", "fixVersions", "duedate", "description":
+			empty = i.lacks(k)
 		case "comment":
 			empty = in.comment == nil
 			if empty && !in.canComment {
@@ -123,15 +110,24 @@ func (i issue) checkScreen(ctx context.Context, tx pgx.Tx, u auth.User, in input
 
 // An unchanged value counts even if the choice is no longer offered.
 func (i issue) existingRequired(ctx context.Context, tx pgx.Tx, u auth.User, screen []fields.ScreenField, changed map[string]json.RawMessage) (map[string]bool, error) {
-	var ids []int64
+	var keys []string
 	for _, f := range screen {
 		if f.Edit && f.Required && f.Kind != "" && changed[f.Key] == nil {
-			id, err := strconv.ParseInt(strings.TrimPrefix(f.Key, "customfield_"), 10, 64)
-			if err != nil {
-				return nil, err
-			}
-			ids = append(ids, id)
+			keys = append(keys, f.Key)
 		}
+	}
+	return i.filled(ctx, tx, u, keys)
+}
+
+// filled says which of these custom fields have a value.
+func (i issue) filled(ctx context.Context, tx pgx.Tx, u auth.User, keys []string) (map[string]bool, error) {
+	var ids []int64
+	for _, key := range keys {
+		id, err := strconv.ParseInt(strings.TrimPrefix(key, "customfield_"), 10, 64)
+		if err != nil {
+			return nil, httpapi.Invalid(map[string]string{key: "Choose an existing field."})
+		}
+		ids = append(ids, id)
 	}
 	rows, err := readValues(ctx, tx, u.AccountID, []int64{i.id}, ids)
 	if err != nil {
@@ -143,6 +139,30 @@ func (i issue) existingRequired(ctx context.Context, tx pgx.Tx, u auth.User, scr
 		present["customfield_"+strconv.FormatInt(id, 10)] = (v.Text == nil || strings.TrimSpace(*v.Text) != "") && (v.Document == nil || !blankDocument(v.Document))
 	}
 	return present, nil
+}
+
+// lacks says whether a field that isn't a custom one is empty. Those that are never
+// empty, such as the summary, count as filled.
+func (i issue) lacks(key string) bool {
+	switch key {
+	case "assignee":
+		return i.assignee == nil
+	case "labels":
+		return len(i.labels) == 0
+	case "timetracking":
+		return i.original == nil && i.remaining == nil
+	case "components":
+		return len(i.components) == 0
+	case "versions":
+		return len(i.versions) == 0
+	case "fixVersions":
+		return len(i.fixVersions) == 0
+	case "duedate":
+		return i.due == nil
+	case "description":
+		return blankDocument(i.description)
+	}
+	return false
 }
 
 func blankDocument(raw json.RawMessage) bool {

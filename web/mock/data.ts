@@ -112,12 +112,16 @@ export interface MockIssue {
   versions: string[]
   /** The IDs of the versions that fix it. */
   fixVersions: string[]
+  /** Its numbers in other projects, for old keys. */
+  former?: { project: string; number: number }[]
   /** The ID of the issue above it. */
   parent?: string
   level?: string
   archived?: MockArchive
   notifications: MockNotification[]
   custom?: Record<string, unknown[]>
+  /** Choices that later projects don't have, by the project that it had them in. */
+  aside?: Record<string, Record<string, unknown[]>>
   rank?: number
   id: string
   key: string
@@ -271,7 +275,7 @@ const linkTypes = (): MockLinkType[] => [
   { id: '3', name: 'Relates', inward: 'relates to', outward: 'relates to' },
   { id: '4', name: 'Causes', inward: 'is caused by', outward: 'causes' },
 ]
-const member = ['BROWSE_PROJECTS', 'CREATE_ISSUES', 'EDIT_ISSUES', 'LINK_ISSUES', 'DELETE_ISSUES', 'TRANSITION_ISSUES',
+const member = ['BROWSE_PROJECTS', 'CREATE_ISSUES', 'EDIT_ISSUES', 'LINK_ISSUES', 'DELETE_ISSUES', 'MOVE_ISSUES', 'TRANSITION_ISSUES',
   'WORK_ON_ISSUES', 'EDIT_OWN_WORKLOGS', 'DELETE_OWN_WORKLOGS',
   'SCHEDULE_ISSUES', 'MANAGE_SPRINTS_PERMISSION', 'ASSIGN_ISSUES', 'ASSIGNABLE_USER', 'ADD_COMMENTS', 'EDIT_OWN_COMMENTS', 'DELETE_OWN_COMMENTS', 'CREATE_ATTACHMENTS', 'DELETE_OWN_ATTACHMENTS']
 export const projectPermissions = [...member, 'EDIT_ALL_WORKLOGS', 'DELETE_ALL_WORKLOGS', 'DELETE_ALL_COMMENTS', 'DELETE_ALL_ATTACHMENTS', 'MANAGE_WATCHERS', 'ADMINISTER_PROJECTS', 'SET_ISSUE_SECURITY']

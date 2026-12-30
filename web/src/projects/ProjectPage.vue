@@ -19,6 +19,7 @@ import ProjectMembers from './ProjectMembers.vue'
 import ProjectPicture from './ProjectPicture.vue'
 import ProjectTypes from './ProjectTypes.vue'
 import ProjectNotificationScheme from '../notifications/ProjectNotificationScheme.vue'
+import PersonPicture from '../people/PersonPicture.vue'
 import ProjectPriorities from './ProjectPriorities.vue'
 import ProjectPermissions from '../permissions/ProjectPermissions.vue'
 import ProjectSecurity from '../permissions/ProjectSecurity.vue'
@@ -116,6 +117,12 @@ let before = draft.value
 /** A picture is on its way. Saving waits, or it would be left out. */
 const uploading = ref(false)
 const dirty = computed(() => uploading.value || JSON.stringify(draft.value) !== JSON.stringify(before))
+/** The project may have shown the deleted picture, and then shows drawing 1. */
+function pictureRemoved(id: number) {
+  if (avatarOf(project.value.avatarUrls) !== id) return
+  project.value = { ...project.value, avatarUrls: undefined }
+  before = { ...before, avatar: 1 }
+}
 const errors = ref<{ name?: string; key?: string; category?: string }>({})
 const error = ref('')
 let busy = false
@@ -207,7 +214,7 @@ async function archived() {
     </div>
     <dl class="grid min-w-0 gap-3 wrap-anywhere">
       <div><dt class="font-bold">{{ t('project.key') }}</dt><dd><bdi>{{ project.key }}</bdi></dd></div>
-      <div><dt class="font-bold">{{ t('project.lead') }}</dt><dd><bdi>{{ project.lead?.displayName }}</bdi></dd></div>
+      <div><dt class="font-bold">{{ t('project.lead') }}</dt><dd><PersonPicture :person="project.lead" /><bdi>{{ project.lead?.displayName }}</bdi></dd></div>
       <div><dt class="font-bold">{{ t('category.label') }}</dt><dd v-if="project.projectCategory" dir="auto">{{ project.projectCategory.name }}</dd><dd v-else class="text-muted">{{ t('category.none') }}</dd></div>
       <div>
         <dt class="font-bold">{{ t('issue.description') }}</dt>
@@ -236,7 +243,7 @@ async function archived() {
         <FormField v-if="members" :label="t('project.lead')" :hint="t('project.leadHint')"><SearchInput v-model="draft.lead" people :options="leads" /></FormField>
         <FormField :label="t('issue.description')"><TextArea v-model="draft.description" /></FormField>
         <FormField :label="t('category.label')" :hint="categoriesFailed ? t('issue.loadChoicesFailed') : undefined" :error="errors.category"><SelectInput v-model="draft.category" :options="categoryChoices" /></FormField>
-        <ProjectPicture v-model="draft.avatar" v-model:uploading="uploading" :name="draft.name" :upload="upload" :project="project.id" />
+        <ProjectPicture v-model="draft.avatar" v-model:uploading="uploading" :name="draft.name" :upload="upload" :project="project.id" @removed="pictureRemoved" />
         <p role="alert" class="font-bold text-accent">{{ error }}</p>
       </form>
       <template #footer="{ close }">

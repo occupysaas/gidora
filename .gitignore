@@ -6,5 +6,6 @@ node_modules/
 /web/playwright-report/
 /web/e2e/.session.json
 .env
+__pycache__/
 AGENTS.local.md
 CLAUDE.local.md

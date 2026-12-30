@@ -53,9 +53,10 @@ func (s *site) listening(before string) (pid string) {
 }
 
 type stream struct {
-	t      *testing.T
-	events chan string // closed when the stream ends
-	close  func()
+	t       *testing.T
+	events  chan string // closed when the stream ends
+	changed chan string // what the events about changes say
+	close   func()
 }
 
 func (c *client) listen() stream {
@@ -73,13 +74,16 @@ func (c *client) listen() stream {
 	equal(t, "status of the stream", res.StatusCode, 200)
 	equal(t, "type", res.Header.Get("Content-Type"), "text/event-stream")
 	equal(t, "caching", res.Header.Get("Cache-Control"), "no-store, no-transform")
-	s := stream{t, make(chan string, 100), cancel}
+	s := stream{t, make(chan string, 100), make(chan string, 1000), cancel}
 	go func() {
 		defer close(s.events)
 		defer func() { _ = res.Body.Close() }()
 		lines := bufio.NewScanner(res.Body)
 		for lines.Scan() {
-			if name, ok := strings.CutPrefix(lines.Text(), "event: "); ok {
+			if lines.Text() == "event: changed" {
+				lines.Scan()
+				s.changed <- strings.TrimPrefix(lines.Text(), "data: ")
+			} else if name, ok := strings.CutPrefix(lines.Text(), "event: "); ok {
 				s.events <- name
 			} else if text := lines.Text(); text != "" && text != "data: 1" {
 				s.events <- "unexpected " + text
@@ -232,6 +236,12 @@ func TestNewsAfterTheDatabaseWasAway(t *testing.T) {
 	s.exec("SELECT pg_terminate_backend($1::int)", pid)
 	s.listening(pid)
 	open.next("something may have been missed", "news")
+	select {
+	case got := <-open.changed:
+		equal(t, "changes that may have been missed", got, "[]")
+	case <-time.After(40 * time.Second):
+		t.Error("changes may have been missed, and nobody said so")
+	}
 	ada.want(201, "POST", issuePath, newIssueBody("One"))
 	ada.want(204, "PUT", watchedIssue+"/assignee", `{"accountId":"`+s.mei+`"}`)
 	open.next("a new notification", "news")

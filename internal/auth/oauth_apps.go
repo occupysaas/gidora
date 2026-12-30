@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -16,7 +17,7 @@ import (
 
 const oauthPath = "/rest/gidora/1/oauth/"
 
-var scopes = []string{"read:jira-work", "write:jira-work", "read:jira-user", "manage:jira-project", "manage:jira-configuration", "manage:jira-webhook", "send:gidora-development", "offline_access"}
+var scopes = []string{"read:jira-work", "write:jira-work", "read:jira-user", "manage:jira-project", "manage:jira-configuration", "manage:jira-webhook", "send:gidora-development", "send:gidora-cards", "offline_access"}
 var missingProgram = httpapi.Fail(404, "Program not found.")
 
 func (s *Service) OAuthRoutes(mux *http.ServeMux) {
@@ -42,16 +43,16 @@ func (s *Service) discovery(w http.ResponseWriter, r *http.Request) {
 	httpapi.JSON(w, 200, map[string]any{
 		"issuer": base, "authorization_endpoint": base + "/oauth/authorize", "token_endpoint": base + "/oauth/token", "revocation_endpoint": base + "/oauth/revoke",
 		"authorization_response_iss_parameter_supported": true,
-		"response_types_supported":                       []string{"code"}, "grant_types_supported": []string{"authorization_code", "refresh_token"},
+		"response_types_supported":                       []string{"code"}, "grant_types_supported": []string{"authorization_code", "refresh_token", "client_credentials"},
 		"code_challenge_methods_supported": []string{"S256"}, "scopes_supported": scopes,
 		"token_endpoint_auth_methods_supported": []string{"none", "client_secret_basic", "client_secret_post"},
 	})
 }
 
-const programColumns = "id,name,description,redirects,scopes,active,secret_hash IS NOT NULL"
+const programColumns = "id,name,description,redirects,scopes,active,secret_hash IS NOT NULL,own_account,CASE WHEN previous_until>now() THEN previous_until END"
 
 func programFields(p *api.Program) []any {
-	return []any{&p.Id, &p.Name, &p.Description, &p.Redirects, &p.Scopes, &p.Active, &p.Confidential}
+	return []any{&p.Id, &p.Name, &p.Description, &p.Redirects, &p.Scopes, &p.Active, &p.Confidential, &p.AccountId, &p.OldSecretUntil}
 }
 
 func (s *Service) programs(w http.ResponseWriter, r *http.Request, u User) error {
@@ -92,7 +93,9 @@ func subset(asked, allowed []string) bool {
 	return true
 }
 
-func validateProgram(p api.ProgramDetails) error {
+// validateProgram checks what an administrator sends. own says whether the program
+// has or gets an account of its own. Then it need not ask people for access.
+func validateProgram(p api.ProgramDetails, own bool) error {
 	bad := map[string]string{}
 	if p.Name == "" || utf8.RuneCountInString(p.Name) > 100 || strings.ContainsRune(p.Name, 0) {
 		bad["name"] = "Enter a name of up to 100 characters."
@@ -106,8 +109,11 @@ func validateProgram(p api.ProgramDetails) error {
 	if len(p.Scopes) == 0 || len(p.Scopes) > len(scopes) || !subset(p.Scopes, scopes) {
 		bad["scopes"] = "Choose supported scopes."
 	}
-	if len(p.Redirects) == 0 || len(p.Redirects) > 10 {
+	if len(p.Redirects) == 0 && !own || len(p.Redirects) > 10 {
 		bad["redirects"] = "Enter one to ten addresses."
+	}
+	if own && !p.Confidential {
+		bad["ownAccount"] = "Only a confidential program can have an account."
 	}
 	for _, raw := range p.Redirects {
 		if !validRedirect(raw) {
@@ -196,6 +202,8 @@ func (s *Service) saveProgram(w http.ResponseWriter, r *http.Request, u User) er
 	renew := id != "" && r.Method == "POST"
 	var d api.ProgramDetails
 	var out api.Program
+	var own bool
+	keepOld := r.URL.Query().Get("keepOld") == "true"
 	if !u.Administrator {
 		return adminOnly
 	}
@@ -206,7 +214,20 @@ func (s *Service) saveProgram(w http.ResponseWriter, r *http.Request, u User) er
 			return err
 		}
 		d.Name = strings.TrimSpace(d.Name)
-		if err = validateProgram(d); err != nil {
+		if d.Redirects == nil {
+			d.Redirects = []string{}
+		}
+		had := false
+		if id != "" {
+			if err = s.DB.QueryRow(ctx, "SELECT EXISTS (SELECT FROM oauth_apps WHERE id=$1 AND own_account IS NOT NULL)", id).Scan(&had); err != nil {
+				return err
+			}
+		}
+		own = had || d.OwnAccount != nil && *d.OwnAccount
+		if had && d.OwnAccount != nil && !*d.OwnAccount {
+			return httpapi.Invalid(map[string]string{"ownAccount": "The account stays. Turn the program off instead."})
+		}
+		if err = validateProgram(d, own); err != nil {
 			return err
 		}
 	}
@@ -218,6 +239,12 @@ func (s *Service) saveProgram(w http.ResponseWriter, r *http.Request, u User) er
 			out.Secret = &secret
 			hash = hashSecret(secret)
 		}
+		if own && id != "" {
+			// Before the program, in the same order as LockProgram.
+			if _, err := tx.Exec(ctx, "SELECT FROM users WHERE account_id=(SELECT own_account FROM oauth_apps WHERE id=$1) FOR NO KEY UPDATE", id); err != nil {
+				return err
+			}
+		}
 		var row pgx.Row
 		switch {
 		case id == "":
@@ -225,7 +252,8 @@ func (s *Service) saveProgram(w http.ResponseWriter, r *http.Request, u User) er
 			row = tx.QueryRow(ctx, `INSERT INTO oauth_apps(name,description,redirects,scopes,active,secret_hash)
  SELECT $1,$2,$3,$4,$5,$6 WHERE (SELECT count(*) FROM oauth_apps)<100 RETURNING `+programColumns, d.Name, d.Description, d.Redirects, d.Scopes, d.Active, hash)
 		case renew:
-			row = tx.QueryRow(ctx, `UPDATE oauth_apps SET secret_hash=$2 WHERE id=$1 AND secret_hash IS NOT NULL RETURNING `+programColumns, id, hash)
+			row = tx.QueryRow(ctx, `UPDATE oauth_apps SET secret_hash=$2,previous_hash=CASE WHEN $3 THEN secret_hash END,
+ previous_until=CASE WHEN $3 THEN now()+interval '24 hours' END WHERE id=$1 AND secret_hash IS NOT NULL RETURNING `+programColumns, id, hash, keepOld)
 		case r.Method == "DELETE":
 			status = 204
 			var locked string
@@ -243,6 +271,10 @@ func (s *Service) saveProgram(w http.ResponseWriter, r *http.Request, u User) er
 					break
 				}
 			}
+			// By itself, so that open pages hear of it.
+			if _, err := tx.Exec(ctx, "DELETE FROM program_cards WHERE client=$1", id); err != nil {
+				return err
+			}
 			row = tx.QueryRow(ctx, "DELETE FROM oauth_apps WHERE id=$1 RETURNING "+programColumns, id)
 		default:
 			row = tx.QueryRow(ctx, `UPDATE oauth_apps SET name=$2,description=$3,redirects=$4,scopes=$5,active=$6,revision=gen_random_uuid()::text
@@ -255,10 +287,24 @@ func (s *Service) saveProgram(w http.ResponseWriter, r *http.Request, u User) er
 			}
 			return missingProgram
 		}
-		if err == nil && r.Method == "PUT" {
-			_, err = tx.Exec(ctx, "DELETE FROM oauth_grants WHERE client=$1", id)
+		if err != nil {
+			return err
 		}
-		return err
+		if r.Method == "PUT" {
+			if _, err = tx.Exec(ctx, "DELETE FROM oauth_grants WHERE client=$1 AND account_id IS DISTINCT FROM $2", id, out.AccountId); err != nil {
+				return err
+			}
+		}
+		if own && out.AccountId == nil {
+			err = tx.QueryRow(ctx, `WITH account AS (INSERT INTO users(display_name,password_hash,program,active,auto_watch,email_notifications)
+ VALUES($2,'',true,$3,false,false) RETURNING account_id)
+ UPDATE oauth_apps SET own_account=(SELECT account_id FROM account) WHERE id=$1 RETURNING own_account`, out.Id, out.Name, out.Active).Scan(&out.AccountId)
+			return err
+		}
+		if out.AccountId == nil || renew {
+			return nil
+		}
+		return followProgram(ctx, tx, out, r.Method != "DELETE" && out.Active)
 	})
 	if err != nil {
 		return err
@@ -269,6 +315,27 @@ func (s *Service) saveProgram(w http.ResponseWriter, r *http.Request, u User) er
 		httpapi.JSON(w, status, out)
 	}
 	return nil
+}
+
+// followProgram gives the program's own account its name and state. It keeps its access
+// and webhooks as far as the program may still have them.
+func followProgram(ctx context.Context, tx pgx.Tx, p api.Program, active bool) error {
+	if _, err := tx.Exec(ctx, "UPDATE users SET display_name=$2,active=$3 WHERE account_id=$1 AND (display_name,active) IS DISTINCT FROM ($2,$3)", p.AccountId, p.Name, active); err != nil {
+		return err
+	}
+	if !active {
+		return endAccess(ctx, tx, *p.AccountId)
+	}
+	if _, err := tx.Exec(ctx, "UPDATE oauth_grants SET scopes=array_remove($2,'offline_access') WHERE account_id=$1", p.AccountId, p.Scopes); err != nil {
+		return err
+	}
+	// Otherwise they would wake up if it got the permission back.
+	if _, err := tx.Exec(ctx, `DELETE FROM webhooks WHERE grant_id IN (SELECT id FROM oauth_grants
+ WHERE account_id=$1 AND NOT scopes@>ARRAY['read:jira-work','manage:jira-webhook'])`, p.AccountId); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, "DELETE FROM oauth_tokens t USING oauth_grants g WHERE g.id=t.grant_id AND g.account_id=$1 AND NOT t.scopes<@$2", p.AccountId, p.Scopes)
+	return err
 }
 
 func (s *Service) grants(w http.ResponseWriter, r *http.Request, u User) error {

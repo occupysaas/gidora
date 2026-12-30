@@ -76,7 +76,7 @@ test('a card that no longer matches leaves the board', async ({ page }) => {
   const { key, bug, task } = await project(page)
   const id = await addBoard(page, key, 'To do', 'status = "To Do"')
   await open(page, `/board?project=${key}&board=${id}`)
-  await page.getByRole('button', { name: `Move ${bug}`, exact: true }).click()
+  await page.getByRole('button', { name: `Move ${bug}`, exact: true }).press('Enter')
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Status').selectOption({ label: 'In Progress' })
   await dialog.getByRole('button', { name: 'Move', exact: true }).click()

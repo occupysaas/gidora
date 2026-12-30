@@ -1,6 +1,11 @@
 import { computed, onUnmounted, ref, shallowRef, type Ref } from 'vue'
 import { inColumn, type Card, type Column, type Move } from './moves'
 
+/** How long a finger rests on a card to pick it up. Moving earlier scrolls the page. */
+const holdFor = 300
+
+// With a mouse a card can be dragged at once, and with a finger or a pen after
+// holding it for a moment.
 export function useDrag(cards: Ref<Card[]>, groups: Ref<Column[]>, lists: Readonly<Ref<HTMLElement | null>>, submit: (move: Move) => void) {
   const press = shallowRef<{ id: number; card: Card; x: number; y: number }>()
   const dragging = ref(false)
@@ -11,16 +16,35 @@ export function useDrag(cards: Ref<Card[]>, groups: Ref<Column[]>, lists: Readon
     return inColumn(cards.value, move.column).filter((c) => c.id !== move.card.id)[move.index]
   })
   let suppressClick = false
+  let moved = false
   let frame = 0
+  let holding = 0
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
   function start(event: PointerEvent, card: Card) {
     if (!event.isPrimary || event.button !== 0) return
-    suppressClick = false
-    const control = (event.target as Element).closest('a, [data-drag]')
-    if (!control || (event.pointerType !== 'mouse' && control.tagName === 'A')) return
-    control.setPointerCapture(event.pointerId)
+    suppressClick = moved = false
+    const target = event.target as Element
+    if (target.closest('button')) return
+    // A click goes to what has the pointer, so a link has to keep it.
+    const control = target.closest('a') ?? event.currentTarget as Element
     press.value = { id: event.pointerId, card, x: event.clientX, y: event.clientY }
+    if (event.pointerType === 'mouse') return control.setPointerCapture(event.pointerId)
+    window.clearTimeout(holding)
+    holding = window.setTimeout(() => {
+      if (!press.value) return
+      control.setPointerCapture(event.pointerId)
+      dragging.value = suppressClick = true
+    }, holdFor)
+  }
+
+  /** Keeps the page from scrolling under a card that a finger holds. */
+  function touch(event: TouchEvent) {
+    if (dragging.value && event.cancelable) event.preventDefault()
+  }
+  /** Holding a link would open the browser's menu for it. */
+  function menu(event: Event) {
+    if (press.value) event.preventDefault()
   }
 
   function destination(card: Card, x: number, y: number) {
@@ -49,8 +73,9 @@ export function useDrag(cards: Ref<Card[]>, groups: Ref<Column[]>, lists: Readon
     if (!press.value || press.value.id !== event.pointerId) return
     const { card, x, y } = press.value
     const { clientX, clientY } = event
-    if (!dragging.value && Math.hypot(x - clientX, y - clientY) < 6) return
-    dragging.value = suppressClick = true
+    if (!moved && Math.hypot(x - clientX, y - clientY) < 6) return
+    if (!dragging.value && event.pointerType !== 'mouse') return cancel()
+    dragging.value = suppressClick = moved = true
     cancelAnimationFrame(frame)
     function update() {
       const next = destination(card, clientX, clientY)
@@ -68,13 +93,14 @@ export function useDrag(cards: Ref<Card[]>, groups: Ref<Column[]>, lists: Readon
 
   function finish(event: PointerEvent) {
     if (press.value?.id !== event.pointerId) return
-    const move = dragging.value && destination(press.value.card, event.clientX, event.clientY)
+    const move = dragging.value && moved && destination(press.value.card, event.clientX, event.clientY)
     cancel()
     if (move) submit(move)
   }
 
   function cancel() {
     cancelAnimationFrame(frame)
+    window.clearTimeout(holding)
     press.value = undefined
     dragging.value = false
     drop.value = undefined
@@ -88,5 +114,5 @@ export function useDrag(cards: Ref<Card[]>, groups: Ref<Column[]>, lists: Readon
     }
     suppressClick = false
   }
-  return { press, dragging, drop, before, start, track, finish, cancel, click }
+  return { press, dragging, drop, before, start, track, finish, cancel, click, touch, menu }
 }

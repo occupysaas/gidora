@@ -418,6 +418,30 @@ func (e BulkOperationProgressStatus) Valid() bool {
 	}
 }
 
+// Defines values for CardDetailsState.
+const (
+	CardDetailsStateAttention  CardDetailsState = "attention"
+	CardDetailsStateGood       CardDetailsState = "good"
+	CardDetailsStateInProgress CardDetailsState = "inProgress"
+	CardDetailsStateProblem    CardDetailsState = "problem"
+)
+
+// Valid indicates whether the value is a known member of the CardDetailsState enum.
+func (e CardDetailsState) Valid() bool {
+	switch e {
+	case CardDetailsStateAttention:
+		return true
+	case CardDetailsStateGood:
+		return true
+	case CardDetailsStateInProgress:
+		return true
+	case CardDetailsStateProblem:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CategoryCountsCategory.
 const (
 	CategoryCountsCategoryDone          CategoryCountsCategory = "done"
@@ -1411,6 +1435,30 @@ func (e IssueBulkEditFieldMultiSelectFieldOptions) Valid() bool {
 	}
 }
 
+// Defines values for IssueCardState.
+const (
+	IssueCardStateAttention  IssueCardState = "attention"
+	IssueCardStateGood       IssueCardState = "good"
+	IssueCardStateInProgress IssueCardState = "inProgress"
+	IssueCardStateProblem    IssueCardState = "problem"
+)
+
+// Valid indicates whether the value is a known member of the IssueCardState enum.
+func (e IssueCardState) Valid() bool {
+	switch e {
+	case IssueCardStateAttention:
+		return true
+	case IssueCardStateGood:
+		return true
+	case IssueCardStateInProgress:
+		return true
+	case IssueCardStateProblem:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IssueIdOrKeysAssociationAssociationType.
 const (
 	IssueIdOrKeys IssueIdOrKeysAssociationAssociationType = "issueIdOrKeys"
@@ -2371,6 +2419,24 @@ func (e MoveFieldBeanPosition) Valid() bool {
 	case MoveFieldBeanPositionLast:
 		return true
 	case MoveFieldBeanPositionLater:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MovedFieldValueType.
+const (
+	Adf MovedFieldValueType = "adf"
+	Raw MovedFieldValueType = "raw"
+)
+
+// Valid indicates whether the value is a known member of the MovedFieldValueType enum.
+func (e MovedFieldValueType) Valid() bool {
+	switch e {
+	case Adf:
+		return true
+	case Raw:
 		return true
 	default:
 		return false
@@ -7426,6 +7492,32 @@ type BulkWorklogKeyResponseBean struct {
 	Worklogs *[]WorklogKeyResult `json:"worklogs,omitempty"`
 }
 
+// CardDetails defines model for CardDetails.
+type CardDetails struct {
+	Lines *[]CardLine `json:"lines,omitempty"`
+
+	// State Gidora shows it with a translated word. Omit it for none.
+	State *CardDetailsState `json:"state,omitempty"`
+
+	// Title One line, at most 255 characters.
+	Title string `json:"title"`
+
+	// Url Where the title leads: a complete HTTPS or HTTP address.
+	Url *string `json:"url,omitempty"`
+}
+
+// CardDetailsState Gidora shows it with a translated word. Omit it for none.
+type CardDetailsState string
+
+// CardLine defines model for CardLine.
+type CardLine struct {
+	// Name At most 100 characters.
+	Name string `json:"name"`
+
+	// Value At most 255 characters.
+	Value string `json:"value"`
+}
+
 // CategoryCounts defines model for CategoryCounts.
 type CategoryCounts struct {
 	Category CategoryCountsCategory `json:"category"`
@@ -8556,6 +8648,14 @@ type FilterSubscriptionsList struct {
 	StartIndex *int32                `json:"start-index,omitempty"`
 }
 
+// ForgottenPassword defines model for ForgottenPassword.
+type ForgottenPassword struct {
+	Email string `json:"email"`
+
+	// Language For the email, if the person hasn't chosen a language, such as pt-BR.
+	Language *string `json:"language,omitempty"`
+}
+
 // FoundGroup defines model for FoundGroup.
 type FoundGroup struct {
 	AvatarUrl *string              `json:"avatarUrl,omitempty"`
@@ -8849,6 +8949,12 @@ type IssueBulkEditPayload struct {
 	SendBulkNotification   *bool           `json:"sendBulkNotification"`
 }
 
+// IssueBulkMovePayload defines model for IssueBulkMovePayload.
+type IssueBulkMovePayload struct {
+	SendBulkNotification   *bool                             `json:"sendBulkNotification"`
+	TargetToSourcesMapping map[string]TargetToSourcesMapping `json:"targetToSourcesMapping"`
+}
+
 // IssueBulkOperationsFieldOption defines model for IssueBulkOperationsFieldOption.
 type IssueBulkOperationsFieldOption = map[string]any
 
@@ -8868,6 +8974,33 @@ type IssueBulkTransitionPayload struct {
 // IssueBulkWatchOrUnwatchPayload defines model for IssueBulkWatchOrUnwatchPayload.
 type IssueBulkWatchOrUnwatchPayload struct {
 	SelectedIssueIdsOrKeys *[]string `json:"selectedIssueIdsOrKeys,omitempty"`
+}
+
+// IssueCard defines model for IssueCard.
+type IssueCard struct {
+	Lines []CardLine `json:"lines"`
+
+	// Program The name of the registered program.
+	Program   string `json:"program"`
+	ProgramId string `json:"programId"`
+
+	// State Gidora shows it with a translated word. Omit it for none.
+	State *IssueCardState `json:"state,omitempty"`
+
+	// Title One line, at most 255 characters.
+	Title   string    `json:"title"`
+	Updated time.Time `json:"updated"`
+
+	// Url Where the title leads: a complete HTTPS or HTTP address.
+	Url *string `json:"url,omitempty"`
+}
+
+// IssueCardState Gidora shows it with a translated word. Omit it for none.
+type IssueCardState string
+
+// IssueCards defines model for IssueCards.
+type IssueCards struct {
+	Cards []IssueCard `json:"cards"`
 }
 
 // IssueChangeLog defines model for IssueChangeLog.
@@ -9915,7 +10048,10 @@ type JiraPriorityField struct {
 
 // JiraProject defines model for JiraProject.
 type JiraProject struct {
-	Accounts int           `json:"accounts"`
+	Accounts int `json:"accounts"`
+
+	// Complete How many of the issues have their watchers, votes, web links and files.
+	Complete int           `json:"complete"`
 	Done     bool          `json:"done"`
 	Estimate int           `json:"estimate"`
 	Files    int           `json:"files"`
@@ -10326,6 +10462,16 @@ type MoveFieldBeanPosition string
 type MoveNeed struct {
 	AnyOf []MoveChoice `json:"anyOf"`
 }
+
+// MovedFieldValue defines model for MovedFieldValue.
+type MovedFieldValue struct {
+	Retain *bool                `json:"retain"`
+	Type   *MovedFieldValueType `json:"type,omitempty"`
+	Value  any                  `json:"value"`
+}
+
+// MovedFieldValueType defines model for MovedFieldValue.Type.
+type MovedFieldValueType string
 
 // MultiIssueEntityProperties defines model for MultiIssueEntityProperties.
 type MultiIssueEntityProperties struct {
@@ -11286,6 +11432,12 @@ type Person struct {
 	User                  User            `json:"user"`
 }
 
+// PersonAvatar defines model for PersonAvatar.
+type PersonAvatar struct {
+	AccountId string `json:"accountId"`
+	AvatarId  int32  `json:"avatarId"`
+}
+
 // PreviewConditionGroupConfiguration defines model for PreviewConditionGroupConfiguration.
 type PreviewConditionGroupConfiguration struct {
 	ConditionGroups *[]*PreviewConditionGroupConfiguration       `json:"conditionGroups,omitempty"`
@@ -11408,25 +11560,33 @@ type PriorityWithSequence struct {
 
 // Program defines model for Program.
 type Program struct {
-	Active       bool     `json:"active"`
-	Confidential bool     `json:"confidential"`
-	Description  string   `json:"description"`
-	Id           string   `json:"id"`
-	Name         string   `json:"name"`
-	Redirects    []string `json:"redirects"`
-	Scopes       []string `json:"scopes"`
-	Secret       *string  `json:"secret,omitempty"`
-	WebhookCount *int32   `json:"webhookCount,omitempty"`
+	// AccountId The program's own account, if it has one.
+	AccountId    *string `json:"accountId,omitempty"`
+	Active       bool    `json:"active"`
+	Confidential bool    `json:"confidential"`
+	Description  string  `json:"description"`
+	Id           string  `json:"id"`
+	Name         string  `json:"name"`
+
+	// OldSecretUntil Until when the previous secret works too.
+	OldSecretUntil *time.Time `json:"oldSecretUntil,omitempty"`
+	Redirects      []string   `json:"redirects"`
+	Scopes         []string   `json:"scopes"`
+	Secret         *string    `json:"secret,omitempty"`
+	WebhookCount   *int32     `json:"webhookCount,omitempty"`
 }
 
 // ProgramDetails defines model for ProgramDetails.
 type ProgramDetails struct {
-	Active       bool     `json:"active"`
-	Confidential bool     `json:"confidential"`
-	Description  string   `json:"description"`
-	Name         string   `json:"name"`
-	Redirects    []string `json:"redirects"`
-	Scopes       []string `json:"scopes"`
+	Active       bool   `json:"active"`
+	Confidential bool   `json:"confidential"`
+	Description  string `json:"description"`
+	Name         string `json:"name"`
+
+	// OwnAccount Gives the program an account of its own, for the grant type client_credentials. Only for confidential programs. It can't be taken away again. Omit it to change nothing.
+	OwnAccount *bool    `json:"ownAccount,omitempty"`
+	Redirects  []string `json:"redirects"`
+	Scopes     []string `json:"scopes"`
 }
 
 // ProgramGrant defines model for ProgramGrant.
@@ -14472,6 +14632,35 @@ type WorklogKeyResult struct {
 	WorklogId *int64 `json:"worklogId,omitempty"`
 }
 
+// TargetClassification defines model for targetClassification.
+type TargetClassification struct {
+	Classifications *map[string][]string `json:"classifications,omitempty"`
+	IssueType       *string              `json:"issueType,omitempty"`
+	ProjectKeyOrId  *string              `json:"projectKeyOrId,omitempty"`
+}
+
+// TargetMandatoryFields defines model for targetMandatoryFields.
+type TargetMandatoryFields struct {
+	Fields *map[string]MovedFieldValue `json:"fields,omitempty"`
+}
+
+// TargetStatus defines model for targetStatus.
+type TargetStatus struct {
+	Statuses *map[string][]string `json:"statuses,omitempty"`
+}
+
+// TargetToSourcesMapping defines model for targetToSourcesMapping.
+type TargetToSourcesMapping struct {
+	InferClassificationDefaults *bool                     `json:"inferClassificationDefaults,omitempty"`
+	InferFieldDefaults          *bool                     `json:"inferFieldDefaults,omitempty"`
+	InferStatusDefaults         *bool                     `json:"inferStatusDefaults,omitempty"`
+	InferSubtaskTypeDefault     *bool                     `json:"inferSubtaskTypeDefault,omitempty"`
+	IssueIdsOrKeys              *[]string                 `json:"issueIdsOrKeys,omitempty"`
+	TargetClassification        *[]*TargetClassification  `json:"targetClassification"`
+	TargetMandatoryFields       *[]*TargetMandatoryFields `json:"targetMandatoryFields"`
+	TargetStatus                *[]*TargetStatus          `json:"targetStatus"`
+}
+
 // MoveIssuesToBacklogJSONBody defines body for MoveIssuesToBacklog for application/json ContentType.
 type MoveIssuesToBacklogJSONBody struct {
 	Issues *[]string `json:"issues,omitempty"`
@@ -16578,6 +16767,11 @@ type SetOwnAvatarJSONBody struct {
 	Id string `json:"id"`
 }
 
+// GetPeoplesAvatarsParams defines parameters for GetPeoplesAvatars.
+type GetPeoplesAvatarsParams struct {
+	AccountId []string `form:"accountId" json:"accountId"`
+}
+
 // SetEmailNotificationsJSONBody defines body for SetEmailNotifications for application/json ContentType.
 type SetEmailNotificationsJSONBody = bool
 
@@ -16621,6 +16815,12 @@ type ReadNotificationsJSONBody struct {
 // SetNotificationReadJSONBody defines body for SetNotificationRead for application/json ContentType.
 type SetNotificationReadJSONBody struct {
 	Read bool `json:"read"`
+}
+
+// RenewProgramSecretParams defines parameters for RenewProgramSecret.
+type RenewProgramSecretParams struct {
+	// KeepOld Whether the previous secret works for another 24 hours. Otherwise it ends at once.
+	KeepOld *bool `form:"keepOld,omitempty" json:"keepOld,omitempty"`
 }
 
 // FinishOidcParams defines parameters for FinishOidc.
@@ -16916,6 +17116,9 @@ type SubmitBulkDeleteJSONRequestBody = IssueBulkDeletePayload
 
 // SubmitBulkEditJSONRequestBody defines body for SubmitBulkEdit for application/json ContentType.
 type SubmitBulkEditJSONRequestBody = IssueBulkEditPayload
+
+// SubmitBulkMoveJSONRequestBody defines body for SubmitBulkMove for application/json ContentType.
+type SubmitBulkMoveJSONRequestBody = IssueBulkMovePayload
 
 // SubmitBulkTransitionJSONRequestBody defines body for SubmitBulkTransition for application/json ContentType.
 type SubmitBulkTransitionJSONRequestBody = IssueBulkTransitionPayload
@@ -17502,6 +17705,9 @@ type RenameGroupJSONRequestBody = GroupChange
 // CountIssuesByFieldJSONRequestBody defines body for CountIssuesByField for application/json ContentType.
 type CountIssuesByFieldJSONRequestBody = IssueCountsRequest
 
+// SetIssueCardJSONRequestBody defines body for SetIssueCard for application/json ContentType.
+type SetIssueCardJSONRequestBody = CardDetails
+
 // ChangeJiraRunJSONRequestBody defines body for ChangeJiraRun for application/json ContentType.
 type ChangeJiraRunJSONRequestBody = JiraAction
 
@@ -17540,6 +17746,9 @@ type ResetPasswordJSONRequestBody = PasswordReset
 
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = PasswordChange
+
+// ForgottenPasswordJSONRequestBody defines body for ForgottenPassword for application/json ContentType.
+type ForgottenPasswordJSONRequestBody = ForgottenPassword
 
 // InvitePersonJSONRequestBody defines body for InvitePerson for application/json ContentType.
 type InvitePersonJSONRequestBody = Invitation

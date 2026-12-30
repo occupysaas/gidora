@@ -156,7 +156,7 @@ func TestSettings(t *testing.T) {
 func TestTexts(t *testing.T) {
 	t.Parallel()
 	for language := range catalogs() {
-		for _, key := range []string{"email.stop", "email.open", "email.why", "email.link", "email.linkNote", "email.testText", "email.notText", "email.invitation", "password.set", "signIn.submit",
+		for _, key := range []string{"email.stop", "email.open", "email.why", "email.link", "email.linkNote", "email.testText", "email.notText", "email.invitation", "email.forgotten", "email.forgottenNote", "email.noPassword", "email.noPasswordNote", "password.set", "signIn.submit",
 			"notification.assignment", "notification.comment", "notification.mention", "notification.status", "notification.message", "device.message", "device.update",
 			"notification.update.created", "notification.update.updated", "notification.update.assigned", "notification.update.commentEdited", "notification.update.workLogged", "name.toDo", "name.inProgress", "name.done"} {
 			if Translate(language, key) == "" {

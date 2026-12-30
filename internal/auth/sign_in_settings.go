@@ -156,6 +156,9 @@ func (o *openID) changeSettings(w http.ResponseWriter, r *http.Request, u User) 
 			if _, err := tx.Exec(ctx, "UPDATE users SET reset_hash = NULL, reset_until = NULL WHERE reset_hash IS NOT NULL"); err != nil {
 				return err
 			}
+			if _, err := tx.Exec(ctx, "DELETE FROM password_requests"); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.Exec(ctx, "UPDATE sign_in_settings SET passwords = $1", body.Passwords); err != nil {
 			return err

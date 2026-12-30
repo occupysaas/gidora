@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { api, type Schemas } from '../api/client'
 import { useDates } from '../app/dates'
 import { showMore } from '../app/focus'
+import PersonPicture from '../people/PersonPicture.vue'
 import AppButton from '../ui/AppButton.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
@@ -35,11 +36,11 @@ watch(() => [props.fields.updated, ...(props.fields.issuelinks ?? []).map((l) =>
   <LoadingSpinner v-if="!items && !failed" />
   <ol v-if="items" ref="list" class="mb-4">
     <li class="border-b border-hair pb-3">
-      <p class="wrap-anywhere"><bdi class="font-bold">{{ fields.reporter?.displayName }}</bdi><span class="ms-2 text-sm text-muted">{{ fields.created && formatTime(fields.created) }}</span></p>
+      <p class="wrap-anywhere"><PersonPicture :person="fields.reporter" /><bdi class="font-bold">{{ fields.reporter?.displayName }}</bdi><span class="ms-2 text-sm text-muted">{{ fields.created && formatTime(fields.created) }}</span></p>
       <p>{{ t('history.created') }}</p>
     </li>
     <li v-for="entry in items" :key="entry.id" class="border-b border-hair py-3">
-      <p class="wrap-anywhere"><bdi class="font-bold">{{ entry.author?.displayName }}</bdi><span class="ms-2 text-sm text-muted">{{ formatTime(entry.created!) }}</span></p>
+      <p class="wrap-anywhere"><PersonPicture :person="entry.author" /><bdi class="font-bold">{{ entry.author?.displayName }}</bdi><span class="ms-2 text-sm text-muted">{{ formatTime(entry.created!) }}</span></p>
       <p v-if="entry.historyMetadata" data-by-rule class="text-sm wrap-anywhere">{{ ruleMark(entry.historyMetadata) }}</p>
       <ChangeItems :items="entry.items ?? []" />
     </li>

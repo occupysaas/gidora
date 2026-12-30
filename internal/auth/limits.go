@@ -141,10 +141,15 @@ func (t *trial) right(ctx context.Context) error {
 				return err
 			}
 		}
-		_, err := tx.Exec(ctx, `DELETE FROM sign_in_attempts WHERE key IN (SELECT key FROM sign_in_attempts
-			WHERE since < now() - $1::interval ORDER BY since LIMIT 1000 FOR UPDATE SKIP LOCKED)`, attemptWindow)
-		return err
+		return forgetAttempts(ctx, tx)
 	})
+}
+
+// forgetAttempts deletes counts that are over.
+func forgetAttempts(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, `DELETE FROM sign_in_attempts WHERE key IN (SELECT key FROM sign_in_attempts
+		WHERE since < now() - $1::interval ORDER BY since LIMIT 1000 FOR UPDATE SKIP LOCKED)`, attemptWindow)
+	return err
 }
 
 // change runs do in a transaction. do returns errCurrent if u, who is signed in,

@@ -3,8 +3,10 @@ import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { api, type Schemas } from '../api/client'
+import { usePart } from '../app/changes'
 import { useDates } from '../app/dates'
 import { focusInView, showMore } from '../app/focus'
+import PersonPicture from '../people/PersonPicture.vue'
 import type { Doc } from '../richtext/doc'
 import RichText from '../richtext/RichText'
 import { toEditor } from '../richtext/schema'
@@ -33,7 +35,7 @@ const ruleMark = useRuleMark()
 const session = useSessionStore()
 const root = useTemplateRef<HTMLElement>('root')
 
-const { items, total, failed, load, drop } = usePaged<Comment>(async (startAt) => {
+const { items, total, failed, load, renew, drop } = usePaged<Comment>(async (startAt) => {
   const { data } = await api.GET(PATH, { params: { path: { issueIdOrKey: props.issue }, query: { startAt, maxResults: 50 } } })
   return data && { values: data.comments, total: data.total }
 })
@@ -94,6 +96,7 @@ function stopAdding() {
 }
 
 const editing = ref<string>()
+usePart(() => renew(() => !!editing.value || removing.value))
 async function edit(comment: Comment, body: Doc, visibility?: Schemas['Visibility']) {
   // The server keeps what isn't sent, and null opens the comment to everyone.
   const change = visibility === comment.visibility ? {} : { visibility: (visibility ?? null) as Schemas['Visibility'] }
@@ -149,7 +152,7 @@ async function remove() {
       <li v-for="comment in items" :key="comment.id" :data-comment="comment.id" class="border-b border-hair py-3 first:pt-0">
         <div class="-me-3 mb-1 flex min-h-11 items-center">
           <p :id="`comment-${comment.id}`" class="min-w-0 grow wrap-anywhere">
-            <bdi class="font-bold">{{ comment.author?.displayName }}</bdi>
+            <PersonPicture :person="comment.author" /><bdi class="font-bold">{{ comment.author?.displayName }}</bdi>
             <span class="ms-2 text-sm text-muted">{{ formatTime(comment.created!) }}<template v-if="comment.updated !== comment.created"> · {{ t('comment.edited', { date: formatTime(comment.updated!) }) }}</template></span>
             <span v-if="comment.automation" data-by-rule class="block text-sm">{{ ruleMark(comment.automation) }}</span>
             <span v-if="comment.visibility" data-limited class="flex items-start gap-1 text-sm font-bold"><AppIcon name="lock" /><span class="min-w-0">{{ note(comment.visibility) }}</span></span>

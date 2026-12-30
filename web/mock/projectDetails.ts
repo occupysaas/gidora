@@ -13,7 +13,7 @@ type Operations = 'getAllSystemAvatars' | 'createIssueTypeAvatar' | 'getRecent' 
   | 'getProjectTypeByKey' | 'getAccessibleProjectTypeByKey' | 'updateProjectAvatar' | 'deleteProjectAvatar' | 'createProjectAvatar'
   | 'getAllProjectAvatars' | 'getAllProjectCategories' | 'createProjectCategory' | 'removeProjectCategory' | 'getProjectCategoryById'
   | 'updateProjectCategory' | 'validateProjectKey' | 'getValidProjectKey' | 'getValidProjectName' | 'getAvatars' | 'storeAvatar'
-  | 'deleteAvatar' | 'getAvatarImageByType' | 'getAvatarImageByID' | 'getAvatarImageByOwner' | 'setOwnAvatar'
+  | 'deleteAvatar' | 'getAvatarImageByType' | 'getAvatarImageByID' | 'getAvatarImageByOwner' | 'setOwnAvatar' | 'getPeoplesAvatars'
 
 /** The fixed drawings by kind, as the server numbers them from 1. */
 const drawings = ['task', 'bug', 'bookmark', 'star', 'flag', 'bolt', 'question', 'wrench', 'document', 'search', 'bulb', 'shield', 'subtask']
@@ -86,6 +86,7 @@ function store(state: State, api: string, kind: string, key: string, files: { da
   const start = (bytes: number[]) => bytes.every((b, i) => data[i] === b)
   const type = start([0x89, 0x50, 0x4e, 0x47]) ? 'image/png' : start([0xff, 0xd8, 0xff]) ? 'image/jpeg' : start([0x47, 0x49, 0x46, 0x38]) ? 'image/gif' : ''
   if (!type) throw new ApiError(400, 'Send a PNG, JPEG or GIF picture.')
+  if (state.avatars.filter((a) => a.kind === kind && a.owner === key).length >= 20) throw new ApiError(400, 'There are 20 pictures already. Delete one first.')
   const id = state.nextAvatar++
   state.avatars.push({ id, kind, owner: key, type, data })
   return { id: String(id), owner: key, isSystemAvatar: false, isSelected: false, isDeletable: true, urls: avatarLinks(api, kind, id) }
@@ -254,6 +255,11 @@ export const projectDetailHandlers: Pick<Handlers, Operations> = {
     if (!Number.isInteger(id) || id < 1 || id > drawings.length) throw new ApiError(400, '', { id: `Choose a drawing from 1 to ${drawings.length}.` })
     state.userAvatars.set(state.me, id)
     return undefined
+  },
+  getPeoplesAvatars: ({ state, query }) => {
+    const ids = query.getAll('accountId')
+    if (ids.length < 1 || ids.length > 100) throw new ApiError(400, '', { accountId: 'Name 1 to 100 people.' })
+    return ids.map((accountId) => ({ accountId, avatarId: state.userAvatars.get(accountId) ?? 1 })).filter((a) => a.avatarId !== 1)
   },
 
   getAllProjectCategories: ({ state, view }) => [...state.categories]

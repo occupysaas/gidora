@@ -6,6 +6,7 @@ import { issueOperations, historyOf } from './issueOperations.ts'
 import { administrationHandlers } from './administration.ts'
 import { archiveHandlers, archiveOf } from './archive.ts'
 import { bulkHandlers, submit } from './bulk.ts'
+import { lastNumber, moveHandlers } from './moving.ts'
 import { act } from './actions.ts'
 import { activeFields, customChanges, customMeta, defaults, details, fieldHandlers, setCustom } from './fields.ts'
 import { chooseComponents, componentAssignee, componentChanges, componentHandlers, componentsOf, shortComponent } from './components.ts'
@@ -53,6 +54,7 @@ import { forgetProject, keyTaken, purge, trash, trashHandlers } from './trash.ts
 import { fileHandlers, room } from './files.ts'
 import { checkPictures } from './pictures.ts'
 import { automationHandlers } from './automation.ts'
+import { cardHandlers } from './cards.ts'
 import { developmentHandlers } from './development.ts'
 import { programHandlers } from './oauth.ts'
 import { webhookHandlers } from './webhooks.ts'
@@ -126,7 +128,7 @@ function finishLink(state: State, id: string) {
   return redirect('/account')
 }
 function link(state: State, id: string) {
-  if (!userOf(state, id).active) throw notFound('The person')
+  if (!userOf(state, id).active || !userOf(state, id).emailAddress) throw notFound('The person')
   const token = randomUUID()
   state.links.set(id, { hash: hash(token), until: Date.now() + 7 * 86400000 })
   return { token }
@@ -152,6 +154,7 @@ export function findIssue(state: State, value: string) {
   const match = /^([A-Z][A-Z0-9]*)-(\d{1,9})$/.exec(key)
   const project = match && state.projects.find((p) => p.key === match[1] || p.formerKeys?.includes(match[1]!))
   const found = state.issues.find((i) => (match ? i.key === `${project?.key}-${Number(match[2])}` : i.id === key))
+    ?? (match && state.issues.find((i) => i.former?.some((f) => f.project === project?.id && f.number === Number(match[2]))))
   return found && seesIssue(state, found) ? found : undefined
 }
 function issueOf({ state, params }: Any) {
@@ -214,6 +217,7 @@ function record(state: State, issue: MockIssue, before: MockIssue) {
     status: (i) => nameOf(state.statuses, i.statusId),
     resolution: (i) => resolutionOf(state, i)?.name ?? '',
     archived: (i) => i.archived ? 'Archived' : '',
+    Key: (i) => i.key,
     location: (i) => i.inBacklog && !hasSprints(state, i.projectId) ? 'Backlog' : 'Board',
     sprint: (i) => state.sprints.find((s) => s.id === i.sprintId)?.name ?? '',
     priority: (i) => nameOf(state.priorities, i.priorityId),
@@ -377,6 +381,10 @@ function addComment(state: State, issue: MockIssue, { body, limit }: NewComment)
   for (const id of [state.me, ...mentioned(body)]) if (seesComment(state, issue, comment, id)) autoWatch(state, issue, id)
   issue.comments = [...issue.comments, comment]
   return comment
+}
+function toTheEnd(state: State, family: MockIssue[]) {
+  const last = state.issues.filter((i) => i.projectId === family[0]!.projectId && !family.includes(i)).at(-1)
+  if (last) place(state, family, last, false)
 }
 function assign(state: State, issue: MockIssue, accountId: string | null) {
   if (issue.assignee === accountId) return
@@ -598,7 +606,7 @@ export const handlers: Handlers = {
   emailInvitation: ({ state, params }) => {
     emailing(state)
     if (state.signInSettings.passwords) throw new ApiError(409, 'Passwords are turned on. Send a password link instead.')
-    if (!state.users.some((u) => u.accountId === params.accountId && u.active)) throw notFound('The person')
+    if (!state.users.some((u) => u.accountId === params.accountId && u.active && u.emailAddress)) throw notFound('The person')
     return undefined
   },
   getEmailNotifications: ({ state }) => !state.noEmails.has(state.me),
@@ -622,13 +630,14 @@ export const handlers: Handlers = {
   ...notificationHandlers,
   ...programHandlers,
   ...developmentHandlers(findIssue),
+  ...cardHandlers(findIssue),
   ...webhookHandlers,
   ...automationHandlers(record),
   ...workflowSchemeHandlers(findProject, record),
   ...workflowHandlers(findProject, record),
   ...issueOperations(findIssue, record),
   ...draftHandlers(record),
-  getOidc: ({ state }) => ({ passwords: state.signInSettings.passwords, providers: state.providers }),
+  getOidc: ({ state }) => ({ passwords: state.signInSettings.passwords, forgotten: state.signInSettings.passwords, providers: state.providers }),
   getSignInSettings: ({ state }) => {
     admin(state)
     const providers = state.providers.map((p) => ({ ...p, groupsClaim: 'groups', signOut: state.signsOutThere.has(p.id) }))
@@ -718,7 +727,7 @@ export const handlers: Handlers = {
   getSession: session,
   signIn: (c) => {
     passwordsAllowed(c.state)
-    const found = c.state.users.find((u) => u.active && u.emailAddress === c.body.email.trim().toLowerCase())
+    const found = c.state.users.find((u) => u.active && u.emailAddress && u.emailAddress === c.body.email.trim().toLowerCase())
     if (!found || !c.body.password || (c.state.passwords.has(found.accountId) && c.state.passwords.get(found.accountId) !== hash(c.body.password))) throw new ApiError(401, 'The email address or password is wrong.')
     Object.assign(c.state, { me: found.accountId, signedIn: true, viaProvider: '' })
     c.state.devices = c.state.devices.filter((d) => !d.current)
@@ -762,6 +771,7 @@ export const handlers: Handlers = {
   changeAccount: ({ state, params, body }) => {
     admin(state)
     const u = userOf(state, params.accountId)
+    if (!u.emailAddress) throw new ApiError(400, 'This is the account of a program. Change the program instead.')
     const id = u.accountId
     const active = body.active ?? u.active
     const administrator = body.administrator ?? state.admins.has(id)
@@ -780,6 +790,12 @@ export const handlers: Handlers = {
     passwordsAllowed(state)
     if (!body.current || (state.passwords.has(state.me) && state.passwords.get(state.me) !== hash(body.current))) throw new ApiError(400, 'Check your current password.')
     setPassword(state, state.me, body.password)
+    return undefined
+  },
+  // The mock sends no emails, so it only checks the request.
+  forgottenPassword: ({ state, body }) => {
+    passwordsAllowed(state)
+    if (!/^[^\s@]+@[^\s@]+$/.test(body.email.trim())) throw new ApiError(400, '', { email: 'Enter a valid email address.' })
     return undefined
   },
   resetPassword: ({ state, body }) => {
@@ -910,7 +926,7 @@ export const handlers: Handlers = {
     const project = findProject(state, input.project.id ?? input.project.key)
     requireAccess(state, project.id, 'CREATE_ISSUES')
     if (!input.issuetype) throw new ApiError(400, '', { issuetype: 'Choose an issue type.' })
-    const last = Math.max(0, ...state.issues.filter((i) => i.projectId === project.id).map((i) => Number(i.key.split('-')[1])))
+    const last = lastNumber(state, project.id)
     const time = now()
     const issue: MockIssue = {
       id: newId(state), key: `${project.key}-${last + 1}`, projectId: project.id, typeId: '1', statusId: flowOf(state, project.id).transitions.find((t) => t.type === 'INITIAL')!.toStatusReference, priorityId: defaultPriorityOf(state, project.id).id,
@@ -933,6 +949,7 @@ export const handlers: Handlers = {
     notify(state, issue, { created: true, assignee: issue.assignee, mentioned: people })
     issue.rank = Math.max(0, ...state.issues.filter((i) => i.projectId === project.id).map(rankOf)) + step
     state.issues.push(issue)
+    lastNumber(state, project.id)
     joinFamily(state, issue)
     return { id: issue.id, key: issue.key, self: `${view.api}/issue/${issue.id}` }
   },
@@ -1172,10 +1189,12 @@ export const handlers: Handlers = {
   ...countHandlers,
   ...dashboardHandlers,
   ...bulkHandlers,
-  ...archiveHandlers(findIssue, record, (state, family) => {
-    const last = state.issues.filter((i) => i.projectId === family[0]!.projectId && !family.includes(i)).at(-1)
-    if (last) place(state, family, last, false)
-  }, (c, ids, apply) => submit(c, 'archive', ids, apply)),
+  ...moveHandlers({
+    find: findIssue, record, toTheEnd, flowOf, submit: (c, ids, apply) => submit(c, 'move', ids, apply, c.body.sendBulkNotification !== false),
+    required: (state, project, type) => screen(state, project, type, undefined, 'create').filter(f => f.create && f.required).map(f => f.key),
+    setFields: (state, issue, input) => applyFields(state, issue, input),
+  }),
+  ...archiveHandlers(findIssue, record, toTheEnd, (c, ids, apply) => submit(c, 'archive', ids, apply)),
   ...filterHandlers(columnNames),
 
   ...fieldHandlers((view, state) => [...editableFields(state, view, []), ...readOnlyFields].map((f) => ({
@@ -1225,7 +1244,7 @@ export const handlers: Handlers = {
   },
   findUsersWithBrowsePermission: ({ state, view, query }) => {
     const sees = mentionPlace(state, query)
-    return page(query, people(state, query).filter((u) => sees(u.accountId))).values.map(view.user)
+    return page(query, people(state, query).filter((u) => u.emailAddress && sees(u.accountId))).values.map(view.user)
   },
   findGroupsToMention: ({ state, query }) => {
     const sees = mentionPlace(state, query)

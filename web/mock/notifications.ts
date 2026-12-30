@@ -27,7 +27,7 @@ type Group = State['groups'][number]
 export const mentionable = (state: State, project: string) => projectGroups(state, project).map((x) => x.group).filter((g) => g.groupId !== 'group-everyone')
 /** The members of a group who see the text, or undefined if there are more than a mention tells. */
 export function groupReaders(state: State, group: Group, sees: (id: string) => boolean) {
-  const all = state.users.map((u) => u.accountId).filter((id) => inGroup(state, group, id) && sees(id))
+  const all = state.users.filter((u) => u.emailAddress).map((u) => u.accountId).filter((id) => inGroup(state, group, id) && sees(id))
   return all.length > mostTold ? undefined : all
 }
 

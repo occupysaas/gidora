@@ -20,6 +20,7 @@ import (
 	"github.com/occupysaas/gidora/internal/automation"
 	"github.com/occupysaas/gidora/internal/avatars"
 	"github.com/occupysaas/gidora/internal/boards"
+	"github.com/occupysaas/gidora/internal/cards"
 	"github.com/occupysaas/gidora/internal/comments"
 	"github.com/occupysaas/gidora/internal/components"
 	"github.com/occupysaas/gidora/internal/dashboards"
@@ -117,6 +118,7 @@ func New(c Config) (http.Handler, error) {
 	accounts.Routes(mux)
 	accounts.OAuthRoutes(mux)
 	devinfo.Routes(mux, accounts)
+	cards.Routes(mux, accounts)
 	administration(mux, accounts, c.FileLimit > 0)
 	workflows.Routes(mux, accounts)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
@@ -230,15 +232,18 @@ func New(c Config) (http.Handler, error) {
 }
 
 // serverInfo says "Cloud" because clients use it to choose which API to speak.
-func serverInfo(origin, version string) api.ServerInformation {
-	kind, title, now := "Cloud", "Gidora", time.Now().UTC()
+func serverInfo(origin, version string) any {
+	kind, title := "Cloud", "Gidora"
 	// Clients expect three numbers, so dev has 0, 0, 0.
 	numbers := make([]int32, 3)
 	_, _ = fmt.Sscanf(version, "%d.%d.%d", &numbers[0], &numbers[1], &numbers[2])
-	return api.ServerInformation{
+	return struct {
+		api.ServerInformation
+		ServerTime string `json:"serverTime"`
+	}{api.ServerInformation{
 		BaseUrl: &origin, DisplayUrl: &origin, DeploymentType: &kind, ServerTitle: &title,
-		Version: &version, VersionNumbers: &numbers, ServerTime: &now,
-	}
+		Version: &version, VersionNumbers: &numbers,
+	}, time.Now().UTC().Format(issues.TimeFormat)}
 }
 
 // webApp serves the built files. Any other path gets index.html, because the

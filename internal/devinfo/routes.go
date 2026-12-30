@@ -60,7 +60,7 @@ func Routes(mux *http.ServeMux, accounts *auth.Service) {
 					}
 				}
 				// The grant might have ended while we were reading the body.
-				if err := lockProgram(ctx, tx, u); err != nil {
+				if err := u.LockProgram(ctx, tx, "send:gidora-development"); err != nil {
 					return err
 				}
 				if r.Method == "POST" {
@@ -84,18 +84,6 @@ func Routes(mux *http.ServeMux, accounts *auth.Service) {
 			return nil
 		}))
 	}
-}
-
-func lockProgram(ctx context.Context, tx pgx.Tx, u auth.User) error {
-	var ok bool
-	err := tx.QueryRow(ctx, `SELECT true FROM oauth_apps WHERE id=$1 AND active FOR UPDATE`, u.Program).Scan(&ok)
-	if err == nil {
-		err = tx.QueryRow(ctx, `SELECT true FROM oauth_grants WHERE id=$1 AND client=$2 AND account_id=$3 FOR SHARE`, u.GrantID, u.Program, u.AccountID).Scan(&ok)
-	}
-	if err == pgx.ErrNoRows {
-		return httpapi.Fail(401, "The program no longer has access.")
-	}
-	return err
 }
 
 func lookup(r *http.Request, tx pgx.Tx, client, kind string) (any, error) {

@@ -9,7 +9,9 @@ Gidora is not affiliated with, endorsed by, or derived from Atlassian.
 ## Status
 
 Gidora has projects, issues, boards, sprints, workflows, custom fields, permissions,
-automation, reports, notifications and search, and can import from Jira Cloud. The
+automation, reports, notifications and search, and can import from Jira Cloud. It is usable
+today, at about 75% feature parity with Jira, and covers about three quarters of the
+operations of the Jira Cloud REST API. The
 [releases](https://github.com/occupysaas/gidora/releases) have the newest version, and the
 [changelog](CHANGELOG.md) says what is new. The [known gaps](docs/known-gaps.md) say
 what is missing, and the [roadmap](docs/paths/README.md) what you can build.
@@ -90,6 +92,22 @@ Then get the new version: `compose.yaml` from its release, with the version in
 `.env`, or `git pull` in a copy of the repository. Start it with the command that
 you started with, such as `docker compose up -d`. Accounts, sessions and API tokens
 keep working. CI checks this from 0.1.0 and from each preview since.
+
+## Restore a copy
+
+This brings back a copy made as [above](#upgrade), on this computer or another. Use the
+version that the copy is from, or a newer one. In a new, empty folder, put its `compose.yaml`
+and your `.env`. If this computer had a Gidora before, `docker compose down -v` removes
+it **with all its data**. Then fill the empty database before Gidora starts:
+
+```bash
+docker compose up -d --wait db
+docker compose exec -T db pg_restore -U gidora -d gidora --exit-on-error < gidora.dump
+docker compose up -d
+```
+
+Everyone signs in as before. If your files are in a [bucket](#backups), check that they are
+all there: `docker compose run --rm gidora check-files`.
 
 ## Run it from source
 
@@ -175,7 +193,8 @@ Gidora can keep files in a bucket of any service that speaks the Amazon S3 REST 
 instead of in the database. Set the address of the bucket in `GIDORA_S3_URL`, in path
 style such as `https://s3.example.com/bucket` or virtual-hosted style such as
 `https://bucket.s3.example.com`, with `GIDORA_S3_REGION`, `GIDORA_S3_ACCESS_KEY` and
-`GIDORA_S3_SECRET_KEY`. Without these settings nothing changes: files stay in the
+`GIDORA_S3_SECRET_KEY`. The address must use HTTPS. With Docker Compose, put them in `.env`.
+Without these settings nothing changes: files stay in the
 database.
 
 Uploads still arrive in the database and are visible at once. The server then moves
@@ -192,7 +211,7 @@ file is deleted; `GIDORA_S3_KEEP_DAYS` changes that. So the bucket, or a copy of
 made after the database copy, holds every file that a database copy of the last 7
 days names.
 
-After restoring a copy, run `gidora check-files`: it asks the bucket for every object
+After [restoring a copy](#restore-a-copy), run `gidora check-files`: it asks the bucket for every object
 that the database names and lists the ones that are missing. It exits non-zero when
 any is missing.
 

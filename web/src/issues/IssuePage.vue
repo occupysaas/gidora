@@ -7,9 +7,12 @@ import ArchiveDialog from '../archive/ArchiveDialog.vue'
 import ArchiveNotice from '../archive/ArchiveNotice.vue'
 import { archiveIssue } from '../archive/archive'
 import { usePermissions } from '../projects/permissions'
-import { catchFocus } from '../app/focus'
+import { catchFocus, pageHeading } from '../app/focus'
+import { useChanges, useParts } from '../app/changes'
+import { useUnsavedInside } from '../app/unsaved'
 import { useDates } from '../app/dates'
 import { pageTitle } from '../app/title'
+import PersonPicture from '../people/PersonPicture.vue'
 import RichText from '../richtext/RichText'
 import RichTextEditor from '../richtext/RichTextEditor.vue'
 import { textLength, type Doc } from '../richtext/doc'
@@ -31,6 +34,7 @@ import CustomField from './CustomField.vue'
 import { isPartField, partField, partLabels, partOptions, type PartField } from './customFields'
 import { useIssueMetadata } from './useIssueMetadata'
 import Development from './Development.vue'
+import ProgramCards from './ProgramCards.vue'
 import IssueAttachments from './IssueAttachments.vue'
 import { duration, seconds } from './duration'
 import IssueActivity from './IssueActivity.vue'
@@ -54,13 +58,22 @@ import { useChoices, type Option } from './choices'
 import { useNames } from './names'
 import { useIssue, type Fields } from './useIssue'
 
+// The page of a ticket, and what the dialog over a board shows of it. There the
+// dialog names the ticket, and the address belongs to the board.
+const props = defineProps<{ ticket?: string }>()
+/** `changed` is for the board behind the dialog. */
+const emit = defineEmits<{ changed: [] }>()
+const dirty = defineModel<boolean>('dirty', { default: false })
 const { t } = useI18n()
 const { formatDate, formatTime } = useDates()
 const name = useNames()
 const { option, person, nobody, people, reporters } = useChoices()
 const route = useRoute()
 const router = useRouter()
-const { status, id, fields, screen, inBacklog, hasPlace, archive, load, refresh, save: saveFields, saveStatus } = useIssue(() => String(route.params.key))
+const wanted = computed(() => props.ticket ?? String(route.params.key))
+const unsaved = useUnsavedInside()
+watch(unsaved, (now) => (dirty.value = now))
+const { status, id, number, fields, screen, inBacklog, hasPlace, archive, load, refresh, save: saveFields, saveStatus } = useIssue(() => wanted.value)
 const { can, failed, missing, loadPermissions } = usePermissions('issueKey', () => status.value === 'ready' ? id.value : undefined)
 provide(picturesKey, { issue: () => id.value, files: () => fields.value.attachment ?? [], canAdd: () => can('CREATE_ATTACHMENTS'), changed: refresh })
 watch(missing, (gone) => {
@@ -70,6 +83,27 @@ watch(missing, (gone) => {
 watch([() => [fields.value.assignee?.accountId, fields.value.reporter?.accountId, archive.value?.at].join(), id, status], ([people, key, now], [before, oldKey, old]) => {
   if (now === 'ready' && old === now && key === oldKey && people !== before) void loadPermissions()
 })
+// What others change. While something is typed or chosen here, the page stays as it is.
+const article = useTemplateRef<HTMLElement>('article')
+const readParts = useParts()
+// Closed dialogs have forms too.
+const held = () => unsaved.value || editingAll.value || archiving.value || [...article.value?.querySelectorAll('form') ?? []].some((form) => form.checkVisibility())
+  || document.querySelectorAll('dialog[open]').length > (props.ticket ? 1 : 0)
+const related = computed(() => new Set([number.value, fields.value.parent?.id, ...(fields.value.subtasks ?? []).map((s) => s.id),
+  ...(fields.value.issuelinks ?? []).map((l) => (l.inwardIssue ?? l.outwardIssue)?.id)]))
+useChanges(
+  ({ project, issues }) => project === fields.value.project?.id && (!issues || level.value === levels.epic) || !!issues?.some((i) => related.value.has(i)),
+  () => status.value !== 'ready' || held(),
+  async () => {
+    if (!await refresh(held)) {
+      if (status.value === 'missing') return true
+      if (held()) return false
+      throw new Error()
+    }
+    await readParts()
+    return true
+  },
+)
 // The page that lists the issue. With sprints, a finished one may have none.
 const listed = computed(() => {
   if (fields.value.sprint?.state === 'future') return { path: '/backlog', text: 'sprint.planned' }
@@ -96,16 +130,22 @@ function reveal() {
 // An old link can have a key from before the project's key changed.
 watch([status, id], () => {
   editingAll.value = false
-  if (status.value === 'ready' && id.value !== route.params.key) void router.replace({ path: `/browse/${id.value}`, query: route.query, hash: route.hash })
+  if (!props.ticket && status.value === 'ready' && id.value !== route.params.key) void router.replace({ path: `/browse/${id.value}`, query: route.query, hash: route.hash })
 })
 watch([status, id, () => fields.value.summary, () => route.path], () => {
-  pageTitle.value = status.value === 'ready' ? `${id.value} ${fields.value.summary}` : ''
+  if (!props.ticket) pageTitle.value = status.value === 'ready' ? `${id.value} ${fields.value.summary}` : ''
+})
+let first = ''
+watch([status, fields, inBacklog, archive], () => {
+  const now = status.value === 'ready' ? JSON.stringify([fields.value, inBacklog.value, archive.value]) : status.value
+  if (!first && status.value === 'ready') first = now
+  else if (first && now !== first) emit('changed')
 })
 // The heading had focus while the page was loading. Its replacement takes it.
 watch(status, async () => {
   const hadFocus = document.activeElement?.tagName === 'H1'
   await nextTick()
-  if (hadFocus) document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true })
+  if (hadFocus) pageHeading()?.focus({ preventScroll: true })
 })
 
 // What is being typed or chosen, by field. An editor fills its own when it opens.
@@ -226,7 +266,7 @@ function startArchiving(put: boolean) {
 async function archived() {
   await refreshAfterMove()
   activity.value?.[0]?.reload()
-  void catchFocus(() => document.querySelector<HTMLElement>('[data-archived]') ?? document.querySelector<HTMLElement>('main h1'))
+  void catchFocus(() => document.querySelector<HTMLElement>('[data-archived]') ?? pageHeading())
 }
 
 function startAssignee() {
@@ -244,17 +284,17 @@ const saveAssignee = () => store({ assignee: draft.value.assignee ? { accountId:
 
 <template>
   <template v-if="status !== 'ready'">
-    <PageHeader :title="status === 'missing' ? t('issue.notFound') : String(route.params.key)" />
+    <PageHeader :title="status === 'missing' ? t('issue.notFound') : wanted" />
     <LoadingSpinner v-if="status === 'loading'" />
     <p v-else-if="status === 'missing'" class="max-w-prose">{{ t('issue.notFoundText') }}</p>
     <EmptyState v-else :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
   </template>
 
-  <article v-else :key="id" class="issue-layout">
+  <article v-else ref="article" :key="id" class="issue-layout">
     <div class="issue-main min-w-0">
       <div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p class="min-w-0 grow font-bold text-muted"><bdi>{{ id }}</bdi></p>
-        <RouterLink v-if="listed" class="inline-flex min-h-11 items-center font-bold text-accent underline"
+        <p v-if="!ticket" class="min-w-0 grow font-bold text-muted"><bdi>{{ id }}</bdi></p>
+        <RouterLink v-if="listed && !ticket" class="inline-flex min-h-11 items-center font-bold text-accent underline"
           :to="{ path: listed.path, query: { project: fields.project?.key } }">
           {{ t(listed.text) }}
         </RouterLink>
@@ -315,7 +355,7 @@ const saveAssignee = () => store({ assignee: draft.value.assignee ? { accountId:
           <template #editor><RichTextEditor v-model="description" :place="{ issueKey: id }" /></template>
         </InlineEdit>
         <InlineEdit v-else-if="f.key === 'assignee'" :label="t('issue.assignee') + (f.required ? ' *' : '')" :hint="choiceHint('assignee')" :save="f.edit && can('ASSIGN_ISSUES') ? saveAssignee : undefined" @start="startAssignee()">
-          <bdi v-if="fields.assignee">{{ fields.assignee.displayName }}</bdi>
+          <template v-if="fields.assignee"><PersonPicture :person="fields.assignee" /><bdi>{{ fields.assignee.displayName }}</bdi></template>
           <span v-else class="text-muted">{{ t('issue.nobody') }}</span>
           <template #editor><SearchInput v-model="draft.assignee" people :options="choices.assignee ?? []" /></template>
         </InlineEdit>
@@ -351,7 +391,7 @@ const saveAssignee = () => store({ assignee: draft.value.assignee ? { accountId:
           <template #editor><TextInput v-model="draft.duedate" type="date" /></template>
         </InlineEdit>
         <InlineEdit v-else-if="f.key === 'reporter'" :label="t('issue.reporter') + (f.required ? ' *' : '')" :hint="choiceHint('reporter')" :save="f.edit && canEdit ? saveReporter : undefined" @start="startReporter">
-          <bdi>{{ fields.reporter?.displayName }}</bdi>
+          <PersonPicture :person="fields.reporter" /><bdi>{{ fields.reporter?.displayName }}</bdi>
           <template #editor><SearchInput v-model="draft.reporter" people :options="choices.reporter ?? []" /></template>
         </InlineEdit>
         <CustomField v-else-if="f.field" :class="part === 'text' && n > 0 && 'mt-6'" :field="f.field" :required="f.required" :value="fields[f.key]" :members="members" :place="{ issueKey: id }" :save="f.edit && canEdit ? save : undefined" />
@@ -363,6 +403,7 @@ const saveAssignee = () => store({ assignee: draft.value.assignee ? { accountId:
       <IssueAttachments v-if="part === 'text'" class="mt-8" :issue="id" :files="fields.attachment ?? []" :can="can" @changed="refresh" />
       <IssueChildren v-if="part === 'text' && level > levels.subtask" :key="level" class="mt-8" :issue="id" :fields="fields" :can-create="can('CREATE_ISSUES')" :refresh="refreshAfterMove" />
       <IssueLinks v-if="part === 'text'" class="mt-8" :issue="id" :links="fields.issuelinks ?? []" :can-link="can('LINK_ISSUES')" :refresh="refreshAfterMove" />
+      <ProgramCards v-if="part === 'text'" :key="'cards-' + id" :issue="id" />
       <Development v-if="part === 'text'" :key="'development-' + id" :issue="id" />
       <IssueActivity v-if="part === 'text'" ref="activity" class="issue-activity" :issue="id" :fields="fields" :can="can" @changed="refresh" />
       <template v-if="part === 'rest'">

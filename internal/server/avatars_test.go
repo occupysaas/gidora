@@ -311,3 +311,49 @@ func TestPersonAvatar(t *testing.T) {
 	equal(t, "size", strings.Contains(string(data), `width="48"`), true)
 	equal(t, "Ada unchanged", s.count("SELECT avatar_id FROM users WHERE account_id = '"+s.ada+"'"), 1)
 }
+
+func TestPeoplesAvatars(t *testing.T) {
+	t.Parallel()
+	s, ada, mei, noam, _ := newIssueSite(t)
+	const people = "/rest/gidora/1/avatars"
+	ask := people + "?accountId=" + url.QueryEscape(s.mei) + "&accountId=" + url.QueryEscape(s.ada) + "&accountId=nobody"
+	s.anonymous().want(401, "GET", ask, "")
+	mei.want(400, "GET", people, "")
+	mei.want(400, "GET", people+"?"+strings.Repeat("accountId=x&", 101), "")
+	equal(t, "nobody chose", len(ada.want(200, "GET", ask, "").body.([]any)), 0)
+	mei.want(204, "PUT", "/rest/gidora/1/avatar", `{"id":5}`)
+	got := ada.want(200, "GET", ask, "")
+	equal(t, "one chose", len(got.body.([]any)), 1)
+	equal(t, "who", got.at(0, "accountId"), s.mei)
+	equal(t, "which", got.at(0, "avatarId"), float64(5))
+	// The answer agrees with the picture itself about whom the viewer sees.
+	res, _ := noam.picture(viewAvatar + "user/owner/" + url.PathEscape(s.mei))
+	equal(t, "same rule", len(noam.want(200, "GET", ask, "").body.([]any)) == 1, res.StatusCode == 200)
+}
+
+func TestAvatarLimit(t *testing.T) {
+	t.Parallel()
+	s, ada, _, _, _ := newIssueSite(t)
+	upload := pngFile(t, 16, 16)
+	for _, c := range []struct{ add, list, column, owner string }{
+		{demoProject + "/avatar2", demoProject + "/avatars", "project_id", "(SELECT id FROM projects WHERE key = 'DEMO')"},
+		{"/rest/api/3/issuetype/1/avatar2", ownerAvatar + "issuetype/owner/1", "issue_type_id", "1"},
+		{ownerAvatar + "priority/owner/1", ownerAvatar + "priority/owner/1", "priority_id", "1"},
+	} {
+		s.exec("INSERT INTO avatars (" + c.column + ", content) SELECT " + c.owner + ", '' FROM generate_series(1, 19)")
+		// Only one of two at the same time gets the last place.
+		answers := make(chan int, 2)
+		for range 2 {
+			go func() {
+				status, _ := ada.send("POST", c.add, upload)
+				answers <- status
+			}()
+		}
+		a, b := <-answers, <-answers
+		equal(t, c.column+" together", a+b, 201+400)
+		equal(t, c.column+" kept", len(ada.want(200, "GET", c.list, "").at("custom").([]any)), 20)
+		ada.want(400, "POST", c.add, upload)
+		s.exec("DELETE FROM avatars WHERE id = (SELECT min(id) FROM avatars WHERE " + c.column + " IS NOT NULL)")
+		ada.want(201, "POST", c.add, upload)
+	}
+}

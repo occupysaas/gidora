@@ -644,6 +644,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rest/api/3/bulk/issues/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitBulkMove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rest/api/3/bulk/issues/transition": {
         parameters: {
             query?: never;
@@ -5796,6 +5812,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rest/gidora/1/avatars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPeoplesAvatars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rest/gidora/1/board/{boardId}": {
         parameters: {
             query?: never;
@@ -6244,6 +6276,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rest/gidora/1/issue/{issueIdOrKey}/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getIssueCard"];
+        put: operations["setIssueCard"];
+        post?: never;
+        delete: operations["deleteIssueCard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rest/gidora/1/issue/{issueIdOrKey}/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getIssueCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rest/gidora/1/issue/{issueIdOrKey}/comment-visibility": {
         parameters: {
             query?: never;
@@ -6654,6 +6718,22 @@ export interface paths {
         get?: never;
         put: operations["changePassword"];
         post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rest/gidora/1/password/forgotten": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["forgottenPassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8321,6 +8401,24 @@ export interface components {
         BulkWorklogKeyResponseBean: {
             worklogs?: components["schemas"]["WorklogKeyResult"][];
         };
+        CardDetails: {
+            /** @description One line, at most 255 characters. */
+            title: string;
+            /**
+             * @description Gidora shows it with a translated word. Omit it for none.
+             * @enum {string}
+             */
+            state?: "good" | "inProgress" | "attention" | "problem";
+            lines?: components["schemas"]["CardLine"][];
+            /** @description Where the title leads: a complete HTTPS or HTTP address. */
+            url?: string;
+        };
+        CardLine: {
+            /** @description At most 100 characters. */
+            name: string;
+            /** @description At most 255 characters. */
+            value: string;
+        };
         CategoryCounts: {
             /** @enum {string} */
             category: "new" | "indeterminate" | "done" | "unknown";
@@ -9241,6 +9339,11 @@ export interface components {
             /** Format: int32 */
             readonly "start-index"?: number;
         };
+        ForgottenPassword: {
+            email: string;
+            /** @description For the email, if the person hasn't chosen a language, such as pt-BR. */
+            language?: string;
+        };
         FoundGroup: {
             avatarUrl?: string;
             groupId?: string;
@@ -9489,6 +9592,13 @@ export interface components {
             /** @default true */
             sendBulkNotification: boolean | null;
         };
+        IssueBulkMovePayload: {
+            /** @default true */
+            sendBulkNotification: boolean | null;
+            targetToSourcesMapping: {
+                [key: string]: components["schemas"]["targetToSourcesMapping"];
+            };
+        };
         IssueBulkOperationsFieldOption: Record<string, never>;
         IssueBulkTransitionForWorkflow: {
             readonly isTransitionsFiltered?: boolean;
@@ -9502,6 +9612,26 @@ export interface components {
         };
         IssueBulkWatchOrUnwatchPayload: {
             selectedIssueIdsOrKeys: string[];
+        };
+        IssueCard: {
+            programId: string;
+            /** @description The name of the registered program. */
+            program: string;
+            /** @description One line, at most 255 characters. */
+            title: string;
+            /**
+             * @description Gidora shows it with a translated word. Omit it for none.
+             * @enum {string}
+             */
+            state?: "good" | "inProgress" | "attention" | "problem";
+            lines: components["schemas"]["CardLine"][];
+            /** @description Where the title leads: a complete HTTPS or HTTP address. */
+            url?: string;
+            /** Format: date-time */
+            updated: string;
+        };
+        IssueCards: {
+            cards: components["schemas"]["IssueCard"][];
         };
         IssueChangeLog: {
             readonly changeHistories?: components["schemas"]["Changelog"][];
@@ -10366,6 +10496,8 @@ export interface components {
             reason: string;
             estimate: number;
             issues: number;
+            /** @description How many of the issues have their watchers, votes, web links and files. */
+            complete: number;
             files: number;
             accounts: number;
             done: boolean;
@@ -10661,6 +10793,13 @@ export interface components {
         };
         MoveNeed: {
             anyOf: components["schemas"]["MoveChoice"][];
+        };
+        MovedFieldValue: {
+            /** @default true */
+            retain: boolean | null;
+            /** @enum {string} */
+            type?: "adf" | "raw";
+            value: unknown;
         };
         MultiIssueEntityProperties: {
             issues?: components["schemas"]["IssueEntityPropertiesForMultiUpdate"][];
@@ -11692,6 +11831,11 @@ export interface components {
             managedBy?: components["schemas"]["SignInProvider"];
             deactivatedByProvider?: boolean;
         };
+        PersonAvatar: {
+            accountId: string;
+            /** Format: int32 */
+            avatarId: number;
+        };
         PreviewConditionGroupConfiguration: {
             conditionGroups?: components["schemas"]["PreviewConditionGroupConfiguration"][];
             conditions?: components["schemas"]["PreviewRuleConfiguration"][];
@@ -11805,6 +11949,13 @@ export interface components {
             active: boolean;
             id: string;
             secret?: string;
+            /** @description The program's own account, if it has one. */
+            accountId?: string;
+            /**
+             * Format: date-time
+             * @description Until when the previous secret works too.
+             */
+            oldSecretUntil?: string;
         };
         ProgramDetails: {
             name: string;
@@ -11813,6 +11964,8 @@ export interface components {
             scopes: string[];
             confidential: boolean;
             active: boolean;
+            /** @description Gives the program an account of its own, for the grant type client_credentials. Only for confidential programs. It can't be taken away again. Omit it to change nothing. */
+            ownAccount?: boolean;
         };
         ProgramGrant: {
             /** Format: int32 */
@@ -14417,6 +14570,33 @@ export interface components {
             issueId?: number;
             /** Format: int64 */
             worklogId?: number;
+        };
+        targetClassification: {
+            classifications: {
+                [key: string]: string[];
+            };
+            issueType?: string;
+            projectKeyOrId?: string;
+        } | null;
+        targetMandatoryFields: {
+            fields: {
+                [key: string]: components["schemas"]["MovedFieldValue"];
+            };
+        } | null;
+        targetStatus: {
+            statuses: {
+                [key: string]: string[];
+            };
+        } | null;
+        targetToSourcesMapping: {
+            inferClassificationDefaults?: boolean;
+            inferFieldDefaults?: boolean;
+            inferStatusDefaults?: boolean;
+            inferSubtaskTypeDefault?: boolean;
+            issueIdsOrKeys: string[];
+            targetClassification?: components["schemas"]["targetClassification"][] | null;
+            targetMandatoryFields?: components["schemas"]["targetMandatoryFields"][] | null;
+            targetStatus?: components["schemas"]["targetStatus"][] | null;
         };
     };
     responses: never;
@@ -17377,6 +17557,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["IssueBulkEditPayload"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmittedBulkOperation"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOperationErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOperationErrorResponse"];
+                };
+            };
+        };
+    };
+    submitBulkMove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueBulkMovePayload"];
             };
         };
         responses: {
@@ -40512,6 +40734,42 @@ export interface operations {
             };
         };
     };
+    getPeoplesAvatars: {
+        parameters: {
+            query: {
+                accountId: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonAvatar"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     updateBoard: {
         parameters: {
             query?: never;
@@ -42073,6 +42331,199 @@ export interface operations {
             };
         };
     };
+    getIssueCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                issueIdOrKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueCard"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setIssueCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                issueIdOrKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardDetails"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteIssueCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                issueIdOrKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getIssueCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                issueIdOrKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueCards"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getCommentVisibilityChoices: {
         parameters: {
             query?: never;
@@ -42870,7 +43321,10 @@ export interface operations {
     };
     renewProgramSecret: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Whether the previous secret works for another 24 hours. Otherwise it ends at once. */
+                keepOld?: boolean;
+            };
             header?: never;
             path: {
                 clientId: string;
@@ -43083,6 +43537,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         passwords: boolean;
+                        /** @description Whether the server can send a link to someone who forgot their password. */
+                        forgotten: boolean;
                         providers: components["schemas"]["SignInProvider"][];
                     };
                 };
@@ -43437,6 +43893,56 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    forgottenPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgottenPassword"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

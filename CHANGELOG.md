@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+- [Programs can show a card on an issue](docs/oauth.md#show-a-card-on-an-issue), with a title, a state, a few lines and a link.
+- [Programs can have an account of their own](docs/oauth.md#an-account-of-its-own), so a build server no longer depends on a person's access. A secret can be replaced without a break.
+- [Issues can move to another project](docs/designs/a29-move-issues.md): select them in a search and choose Move to another project. Sub-tasks, comments and files come along, and the old numbers keep leading to them. Everybody who can delete issues in a project can also move them out of it.
+- [Boards, backlogs and issues show what others change](docs/designs/b8-live-boards.md) within a few seconds, without a reload. They wait while you drag, type or have a dialog open.
+- [Forgot your password?](docs/designs/l9-forgotten-password.md) on the sign-in page sends a link to set a new one, if [email](docs/email.md) is set up.
+- [A picture stands beside people's names](docs/designs/a27-peoples-pictures.md): the first letter, or the drawing that they chose in Account.
+- The dialogs of projects, issue types and priorities list all uploaded pictures and can delete them. Each can have 20.
+- [Managing accounts and groups with SCIM](docs/single-sign-on.md#authentik) is tested with a real provider, authentik, and the guide says how to set it up.
+- [Tables](docs/designs/w9-tables.md) in descriptions and comments can be written, changed and pasted from a spreadsheet. Those from the API or an import are shown, with merged cells.
+- [The import from Jira](docs/import-from-jira.md) was tried with 3,100 issues, and shows how far it is while it reads watchers and web links.
+- Work logs and the server's information write times like Jira.
+- [An example program](docs/example-program.md) shows step by step how to sign people in and receive webhooks.
+
+## 1.0.0-rc.3
+
+The third release candidate of 1.0.0, to try out. See the [known gaps](docs/known-gaps.md)
+and the [security policy](SECURITY.md). [Upgrading](README.md#upgrade) from
+1.0.0-rc.2, 1.0.0-rc.1, 0.2.0-rc.1 or 0.1.0 keeps everything. Make a copy of the database
+first, because there is no way back.
+
+- A click on a card opens the ticket [in a dialog](docs/designs/u5-ticket-dialog.md) over the board or the backlog. Back closes it, and its number leads to its own page.
+- Cards on the board and in the backlog are simply dragged: with a mouse from anywhere on the card, and on a phone after holding it for a moment. The Move button is gone from sight. It appears when the keyboard reaches it.
+- [Restoring a copy](README.md#restore-a-copy) is described step by step, and was tried with files in the database and in a bucket.
+- `compose.yaml` passes on the settings for a [bucket](README.md#store-files-in-a-bucket).
+
 ## 1.0.0-rc.2
 
 The second release candidate of 1.0.0, to try out. See the [known gaps](docs/known-gaps.md)

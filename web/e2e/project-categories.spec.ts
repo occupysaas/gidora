@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { checkPage, newIssue, open } from './helpers'
+import { expect, test, type Page } from '@playwright/test'
+import { checkPage, doc, newIssue, open, paragraph } from './helpers'
 
 const letters = () => Array.from({ length: 6 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
 
@@ -180,7 +180,7 @@ test('a person chooses a drawing as their picture in the account page', async ({
 
   await page.reload()
   await expect(drawings.getByRole('radio', { name: 'Star', exact: true })).toBeChecked()
-  await drawings.getByRole('radio', { name: 'Check mark', exact: true }).check()
+  await drawings.getByRole('radio', { name: 'First letter', exact: true }).check()
   await expect.poll(selected).toBe('1')
 
   // A choice made while another is being saved is saved too.
@@ -197,4 +197,94 @@ test('a person chooses a drawing as their picture in the account page', async ({
   letArrive()
   await expect.poll(selected).toBe('2')
   await expect(drawings.getByRole('radio', { name: 'Beetle', exact: true })).toBeChecked()
+})
+
+const choose = async (page: Page, id: number) =>
+  expect((await page.request.put('/rest/gidora/1/avatar', { data: { id: String(id) } })).status()).toBe(204)
+
+test('a first letter stands beside names until someone chooses a drawing', async ({ page }) => {
+  await choose(page, 1)
+  const key = await newIssue(page.request)
+  for (const text of ['One', 'Two']) {
+    expect((await page.request.post(`/rest/api/3/issue/${key}/comment`, { data: { body: doc(paragraph(text)) } })).status()).toBe(201)
+  }
+  const asked: string[] = []
+  page.on('request', (r) => { if (r.url().includes('/rest/gidora/1/avatars?')) asked.push(r.url()) })
+  await open(page, `/browse/${key}`)
+  const comment = page.locator('[data-comment]').first()
+  const picture = comment.locator('[data-picture]')
+  await expect(picture).toHaveAttribute('data-letter', 'A')
+  await expect(picture.locator('svg')).toHaveCount(0)
+  // The letter is decoration: the text of the comment starts with the name.
+  await expect(comment.locator('p').first()).toHaveText(/^Ada Bello/)
+  await expect.poll(() => asked.length).toBeGreaterThan(0)
+  // One person is asked for once, wherever the name appears.
+  expect(asked).toHaveLength(1)
+  await checkPage(page)
+
+  // The account shows a new choice at once.
+  await open(page, '/account')
+  const own = page.locator('main [data-picture]')
+  await expect(own.locator('svg')).toHaveCount(0)
+  await page.getByRole('radio', { name: 'Star', exact: true }).check()
+  await expect(own.locator('svg')).toHaveCount(1)
+  await checkPage(page)
+  await open(page, `/browse/${key}`)
+  await expect(picture.locator('svg')).toHaveCount(1)
+  await choose(page, 1)
+})
+
+test('unused uploads are listed and deleted with the keyboard', async ({ page }) => {
+  const key = (await newIssue(page.request)).split('-')[0]!
+  const path = `/rest/api/3/project/${key}`
+  const add = async () => {
+    const reply = await page.request.post(`${path}/avatar2`, { data: png, headers: { 'Content-Type': 'image/png' } })
+    expect(reply.status(), await reply.text()).toBe(201)
+    return (await reply.json()).id as string
+  }
+  const custom = async () => ((await (await page.request.get(`${path}/avatars`)).json()).custom as { id: string }[]).map((a) => a.id)
+  const [unused, shown] = [await add(), await add()]
+  expect((await page.request.put(`${path}/avatar`, { data: { id: shown } })).status()).toBe(204)
+
+  await open(page, `/projects/${key}`)
+  await page.getByRole('button', { name: 'Edit project' }).click()
+  const edit = page.getByRole('dialog', { name: 'Edit project' })
+  await expect(edit.getByRole('radio', { name: 'Uploaded picture 2' })).toBeChecked()
+  await edit.getByRole('radio', { name: 'Uploaded picture 1' }).check()
+  const remove = edit.getByRole('button', { name: 'Delete this picture' })
+  await remove.focus()
+  await page.keyboard.press('Enter')
+  await expect(edit.getByRole('button', { name: 'Delete', exact: true })).toBeFocused()
+  await checkPage(page)
+  await edit.getByRole('group', { name: 'Delete this picture' }).getByRole('button', { name: 'Cancel' }).press('Enter')
+  await expect(remove).toBeFocused()
+  expect(await custom()).toEqual([unused, shown])
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await expect(edit.getByRole('radio', { name: 'First letter' })).toBeFocused()
+  await expect(remove).toHaveCount(0)
+  expect(await custom()).toEqual([shown])
+
+  // Deleting the one that the project shows needs no saving.
+  await edit.getByRole('radio', { name: 'Uploaded picture' }).check()
+  await remove.press('Enter')
+  await edit.getByRole('button', { name: 'Delete', exact: true }).press('Enter')
+  await expect(edit.getByRole('radio', { name: 'First letter' })).toBeChecked()
+  expect(await custom()).toEqual([])
+  await edit.getByRole('button', { name: 'Cancel' }).click()
+  await expect(edit).toBeHidden()
+  await page.getByRole('button', { name: 'Edit project' }).click()
+  await expect(edit.getByRole('radio', { name: 'First letter' })).toBeChecked()
+
+  // The last place is taken: one has to go first.
+  for (let n = 0; n < 20; n++) await add()
+  await edit.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Edit project' }).click()
+  await expect(edit.getByText('There is no room for more pictures.')).toBeVisible()
+  await expect(edit.getByRole('button', { name: 'Upload a picture' })).toHaveCount(0)
+  await edit.getByRole('radio', { name: 'Uploaded picture 20' }).check()
+  await checkPage(page)
+  await remove.press('Enter')
+  await edit.getByRole('button', { name: 'Delete', exact: true }).press('Enter')
+  await expect(edit.getByRole('button', { name: 'Upload a picture' })).toBeVisible()
 })

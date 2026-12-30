@@ -68,6 +68,10 @@ var oauthScopes = map[string]string{
 	"GET /rest/api/3/webhook/failed":                              "read:jira-work manage:jira-webhook",
 
 	"GET /rest/gidora/1/issue/{}/development":                                             "closed",
+	"GET /rest/gidora/1/issue/{}/cards":                                                   "closed",
+	"GET /rest/gidora/1/issue/{}/card":                                                    "send:gidora-cards",
+	"PUT /rest/gidora/1/issue/{}/card":                                                    "send:gidora-cards",
+	"DELETE /rest/gidora/1/issue/{}/card":                                                 "send:gidora-cards",
 	"POST /rest/devinfo/0.10/bulk":                                                        "send:gidora-development",
 	"GET /rest/devinfo/0.10/repository/{}":                                                "send:gidora-development",
 	"DELETE /rest/devinfo/0.10/repository/{}":                                             "send:gidora-development",
@@ -409,6 +413,7 @@ var oauthScopes = map[string]string{
 	"POST /rest/agile/1.0/sprint/{}/swap":                      "write:jira-work",
 	"POST /rest/api/3/bulk/issues/delete":                      "write:jira-work",
 	"POST /rest/api/3/bulk/issues/fields":                      "write:jira-work",
+	"POST /rest/api/3/bulk/issues/move":                        "write:jira-work",
 	"POST /rest/api/3/bulk/issues/transition":                  "write:jira-work",
 	"POST /rest/api/3/bulk/issues/unwatch":                     "write:jira-work",
 	"POST /rest/api/3/bulk/issues/watch":                       "write:jira-work",
@@ -698,4 +703,10 @@ var oauthScopes = map[string]string{
 	"PUT /rest/api/3/project/{}/avatar":                              "manage:jira-project",
 	"PUT /rest/api/3/projectCategory/{}":                             "closed",
 	"PUT /rest/gidora/1/avatar":                                      "closed",
+
+	// A27.
+	"GET /rest/gidora/1/avatars": "closed",
+
+	// L9.
+	"POST /rest/gidora/1/password/forgotten": "closed",
 }

@@ -558,6 +558,9 @@
       "getAvatarImageByType",
       "getAvatarImageByID",
       "getAvatarImageByOwner"
+    ],
+    "A29": [
+      "submitBulkMove"
     ]
   },
   "software": {

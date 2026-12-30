@@ -22,7 +22,6 @@ func TestPlainText(t *testing.T) {
 		rule    = `{"type":"rule"}`
 		mention = `{"type":"mention","attrs":{"id":"mei","text":"@Mei Tanaka","accessLevel":""}}`
 		picture = `{"type":"mediaSingle","attrs":{"layout":"center"},"content":[{"type":"media","attrs":{"type":"file","id":"7","alt":"A chart"}}]}`
-		table   = `{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableCell","content":[{"type":"paragraph","content":[{"type":"text","text":"Cell"}]}]}]}]}`
 	)
 	for _, test := range []struct{ name, doc, want string }{
 		{"nothing", ``, ""},
@@ -42,7 +41,9 @@ func TestPlainText(t *testing.T) {
 		{"attributes of another kind", doc(in("paragraph", `{"type":"mention","attrs":"Mei"}`, `{"type":"mention","attrs":{"text":5}}`, `{"type":"mention"}`)),
 			"[not text][not text][not text]"},
 		{"picture", doc(para("Before"), picture, para("After")), "Before\n\n[not text]\n\nAfter"},
-		{"unknown block", doc(table, `{"type":"extension","attrs":{"extensionKey":"chart"}}`), "[not text]\n\n[not text]"},
+		{"table", doc(in("table", in("tableRow", in("tableHeader", para("Name")), in("tableHeader", para("Size"))),
+			in("tableRow", in("tableCell"), in("tableCell", para("One"), para("Two"))), in("tableRow", in("tableCell"))), para("After")), "Name | Size\n| One Two\n\nAfter"},
+		{"unknown block", doc(`{"type":"panel","content":[`+para("Cell")+`]}`, `{"type":"extension","attrs":{"extensionKey":"chart"}}`), "[not text]\n\n[not text]"},
 		{"rule", doc(para("One"), rule, para("Two"), rule), "One\n\nTwo"},
 		{"only a rule", doc(rule), ""},
 		{"rule in a quote and in a list", doc(in("blockquote", para("One"), rule, para("Two")), in("bulletList", item(para("Three"), rule), item(rule))), "> One\n>\n> Two\n\n- Three"},

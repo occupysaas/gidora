@@ -231,7 +231,7 @@ func (s *Service) WriteBoard(r *http.Request, viewer auth.User, page Page) ([]ma
 var keyPattern = regexp.MustCompile(`^([A-Z][A-Z0-9]*)-([0-9]{1,9})$`)
 
 // find returns the issue that r names, by ID or by key in any case. A key with
-// the project's former key works too.
+// the project's former key works too, and so does one from before the issue moved.
 func find(r *http.Request, db metadata.Querier, viewer auth.User) (issue, error) {
 	return findNamed(r.Context(), db, viewer, r.PathValue("issueIdOrKey"))
 }
@@ -240,7 +240,7 @@ func findNamed(ctx context.Context, db metadata.Querier, viewer auth.User, idOrK
 	rest, args := "AND i.id = $2", []any(nil)
 	if parts := keyPattern.FindStringSubmatch(strings.ToUpper(idOrKey)); parts != nil {
 		number, _ := strconv.Atoi(parts[2])
-		rest, args = "AND p.id = project_with_key($2) AND i.number = $3", []any{parts[1], number}
+		rest, args = "AND i.id = issue_with_key($2, $3)", []any{parts[1], number}
 	} else if id, err := strconv.ParseInt(idOrKey, 10, 64); err == nil {
 		args = []any{id}
 	} else {

@@ -16,6 +16,7 @@ import (
 
 // Routes adds the sign-in, token and current-user operations.
 func (s *Service) Routes(mux *http.ServeMux) {
+	s.waiting, s.sending = make(chan struct{}, mostForgotten), make(chan struct{}, forgottenSenders)
 	mux.HandleFunc("GET /rest/gidora/1/session", httpapi.Handle(s.getSession))
 	mux.HandleFunc("POST /rest/gidora/1/session", httpapi.Handle(s.signIn))
 	mux.HandleFunc("DELETE /rest/gidora/1/session", httpapi.Handle(s.signOut))

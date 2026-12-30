@@ -44,7 +44,8 @@ func TestOIDCSettings(t *testing.T) {
 	off := newSite(t).anonymous().want(200, "GET", oidcPath, "")
 	equal(t, "off", len(off.at("providers").([]any)), 0)
 	equal(t, "passwords", off.at("passwords"), true)
-	equal(t, "nothing else", len(off.body.(map[string]any)), 2)
+	equal(t, "forgotten", off.at("forgotten"), false)
+	equal(t, "nothing else", len(off.body.(map[string]any)), 3)
 }
 
 type fakeIssuer struct {

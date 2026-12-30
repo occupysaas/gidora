@@ -15,6 +15,7 @@ import ManagedBy from './ManagedBy.vue'
 import SendEmail from './SendEmail.vue'
 import SelectInput from '../ui/SelectInput.vue'
 import TextInput from '../ui/TextInput.vue'
+import PersonPicture from './PersonPicture.vue'
 import { personByEmail } from './invitation'
 
 const { t } = useI18n()
@@ -30,6 +31,7 @@ watch(typed, (q) => {
 type Person = Schemas['Person']
 const found = ref<Person[]>()
 const hasMore = ref(false)
+const isProgram = (p: Person) => p.user.accountType === 'app'
 const list = useTemplateRef<HTMLElement>('list')
 const failed = ref(false)
 let latest = 0
@@ -202,13 +204,14 @@ async function submit() {
     </FormField>
     <ul v-if="found?.length" ref="list">
       <li v-for="p in found" :key="p.user.accountId" class="border-t border-hair py-4 wrap-anywhere">
-        <p class="font-bold"><bdi tabindex="-1" :id="`person-${p.user.accountId}`">{{ p.user.displayName }}</bdi> · {{ t(p.administrator ? 'people.admin' : 'people.user') }} · {{ t(p.user.active ? 'people.active' : 'people.inactive') }}</p>
-        <p><bdi :id="`email-${p.user.accountId}`">{{ p.user.emailAddress }}</bdi></p>
+        <p class="font-bold"><PersonPicture :person="p.user" /><bdi tabindex="-1" :id="`person-${p.user.accountId}`">{{ p.user.displayName }}</bdi> · {{ t(isProgram(p) ? 'people.program' : p.administrator ? 'people.admin' : 'people.user') }} · {{ t(p.user.active ? 'people.active' : 'people.inactive') }}</p>
+        <RouterLink v-if="isProgram(p)" class="inline-flex min-h-11 items-center font-bold text-accent underline" to="/people/programs">{{ t('oauth.title') }}</RouterLink>
+        <p v-else><bdi :id="`email-${p.user.accountId}`">{{ p.user.emailAddress }}</bdi></p>
         <template v-if="p.managedBy">
           <i18n-t v-if="p.deactivatedByProvider" keypath="people.endedBy" tag="p"><template #name><bdi>{{ p.managedBy.name }}</bdi></template></i18n-t>
           <ManagedBy v-else :provider="p.managedBy.name" />
         </template>
-        <div class="mt-2 flex flex-wrap gap-2">
+        <div v-if="!isProgram(p)" class="mt-2 flex flex-wrap gap-2">
           <AppButton v-for="(key, n) in [p.user.active ? 'people.deactivate' : p.deactivatedByProvider ? 'people.release' : 'people.activate', p.administrator ? 'people.demote' : 'people.promote']" :key="n" :aria-describedby="`person-${p.user.accountId} email-${p.user.accountId}`" @click="start(key, p)">{{ t(key) }}</AppButton>
           <AppButton v-if="p.user.active" :data-invite="offer === 'people.invite' || undefined" :aria-describedby="`person-${p.user.accountId} email-${p.user.accountId}`" @click="start(offer, p)">{{ t(offer) }}</AppButton>
           <AppButton v-if="p.managedBy && (p.user.active || !p.deactivatedByProvider)" :aria-describedby="`person-${p.user.accountId} email-${p.user.accountId}`" @click="start('people.release', p)">{{ t('people.release') }}</AppButton>

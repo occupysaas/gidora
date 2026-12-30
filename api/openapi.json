@@ -3834,6 +3834,59 @@
         "x-gidora-item": "A14"
       }
     },
+    "/rest/api/3/bulk/issues/move": {
+      "post": {
+        "operationId": "submitBulkMove",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueBulkMovePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmittedBulkOperation"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkOperationErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkOperationErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "x-oauth-scopes": [
+          "write:jira-work"
+        ],
+        "x-source": "https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json (submitBulkMove)",
+        "x-gidora-item": "A29"
+      }
+    },
     "/rest/api/3/bulk/issues/transition": {
       "get": {
         "operationId": "getAvailableTransitions",
@@ -34012,6 +34065,48 @@
         "x-gidora-item": "A16"
       }
     },
+    "/rest/gidora/1/avatars": {
+      "get": {
+        "operationId": "getPeoplesAvatars",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonAvatar"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "A27"
+      }
+    },
     "/rest/gidora/1/board/{boardId}": {
       "put": {
         "operationId": "updateBoard",
@@ -35333,6 +35428,159 @@
         "x-gidora-item": "A5"
       }
     },
+    "/rest/gidora/1/issue/{issueIdOrKey}/card": {
+      "get": {
+        "operationId": "getIssueCard",
+        "parameters": [
+          {
+            "name": "issueIdOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueCard"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "H7"
+      },
+      "put": {
+        "operationId": "setIssueCard",
+        "parameters": [
+          {
+            "name": "issueIdOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardDetails"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "H7"
+      },
+      "delete": {
+        "operationId": "deleteIssueCard",
+        "parameters": [
+          {
+            "name": "issueIdOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "H7"
+      }
+    },
+    "/rest/gidora/1/issue/{issueIdOrKey}/cards": {
+      "get": {
+        "operationId": "getIssueCards",
+        "parameters": [
+          {
+            "name": "issueIdOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueCards"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "H7"
+      }
+    },
     "/rest/gidora/1/issue/{issueIdOrKey}/comment-visibility": {
       "get": {
         "operationId": "getCommentVisibilityChoices",
@@ -36080,6 +36328,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "keepOld",
+            "in": "query",
+            "description": "Whether the previous secret works for another 24 hours. Otherwise it ends at once.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ]
       }
@@ -36204,11 +36461,16 @@
                   "type": "object",
                   "required": [
                     "passwords",
+                    "forgotten",
                     "providers"
                   ],
                   "properties": {
                     "passwords": {
                       "type": "boolean"
+                    },
+                    "forgotten": {
+                      "type": "boolean",
+                      "description": "Whether the server can send a link to someone who forgot their password."
                     },
                     "providers": {
                       "type": "array",
@@ -36619,6 +36881,42 @@
         },
         "x-source": "Gidora's own operation",
         "x-gidora-item": "P2",
+        "security": []
+      }
+    },
+    "/rest/gidora/1/password/forgotten": {
+      "post": {
+        "operationId": "forgottenPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgottenPassword"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        },
+        "x-source": "Gidora's own operation",
+        "x-gidora-item": "L9",
         "security": []
       }
     },
@@ -42920,6 +43218,56 @@
         },
         "type": "object"
       },
+      "CardDetails": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "One line, at most 255 characters."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "good",
+              "inProgress",
+              "attention",
+              "problem"
+            ],
+            "description": "Gidora shows it with a translated word. Omit it for none."
+          },
+          "lines": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/CardLine"
+            }
+          },
+          "url": {
+            "type": "string",
+            "description": "Where the title leads: a complete HTTPS or HTTP address."
+          }
+        }
+      },
+      "CardLine": {
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "At most 100 characters."
+          },
+          "value": {
+            "type": "string",
+            "description": "At most 255 characters."
+          }
+        }
+      },
       "CategoryCounts": {
         "type": "object",
         "required": [
@@ -46371,6 +46719,22 @@
         },
         "type": "object"
       },
+      "ForgottenPassword": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "description": "For the email, if the person hasn't chosen a language, such as pt-BR."
+          }
+        }
+      },
       "FoundGroup": {
         "additionalProperties": false,
         "properties": {
@@ -47216,6 +47580,27 @@
         ],
         "type": "object"
       },
+      "IssueBulkMovePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "sendBulkNotification": {
+            "default": true,
+            "nullable": true,
+            "type": "boolean",
+            "writeOnly": true
+          },
+          "targetToSourcesMapping": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/targetToSourcesMapping"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "targetToSourcesMapping"
+        ],
+        "type": "object"
+      },
       "IssueBulkOperationsFieldOption": {
         "additionalProperties": false,
         "type": "object"
@@ -47283,6 +47668,68 @@
           "selectedIssueIdsOrKeys"
         ],
         "type": "object"
+      },
+      "IssueCard": {
+        "type": "object",
+        "required": [
+          "programId",
+          "program",
+          "title",
+          "lines",
+          "updated"
+        ],
+        "properties": {
+          "programId": {
+            "type": "string"
+          },
+          "program": {
+            "type": "string",
+            "description": "The name of the registered program."
+          },
+          "title": {
+            "type": "string",
+            "description": "One line, at most 255 characters."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "good",
+              "inProgress",
+              "attention",
+              "problem"
+            ],
+            "description": "Gidora shows it with a translated word. Omit it for none."
+          },
+          "lines": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/CardLine"
+            }
+          },
+          "url": {
+            "type": "string",
+            "description": "Where the title leads: a complete HTTPS or HTTP address."
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "IssueCards": {
+        "type": "object",
+        "required": [
+          "cards"
+        ],
+        "properties": {
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssueCard"
+            }
+          }
+        }
       },
       "IssueChangeLog": {
         "additionalProperties": false,
@@ -50459,6 +50906,7 @@
           "reason",
           "estimate",
           "issues",
+          "complete",
           "files",
           "accounts",
           "done",
@@ -50479,6 +50927,10 @@
           },
           "issues": {
             "type": "integer"
+          },
+          "complete": {
+            "type": "integer",
+            "description": "How many of the issues have their watchers, votes, web links and files."
           },
           "files": {
             "type": "integer"
@@ -51588,6 +52040,27 @@
               "$ref": "#/components/schemas/MoveChoice"
             }
           }
+        }
+      },
+      "MovedFieldValue": {
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "retain": {
+            "type": "boolean",
+            "default": true,
+            "nullable": true
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "adf",
+              "raw"
+            ]
+          },
+          "value": {}
         }
       },
       "MultiIssueEntityProperties": {
@@ -54838,6 +55311,22 @@
           }
         }
       },
+      "PersonAvatar": {
+        "type": "object",
+        "required": [
+          "accountId",
+          "avatarId"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "avatarId": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "PreviewConditionGroupConfiguration": {
         "additionalProperties": false,
         "nullable": true,
@@ -55252,6 +55741,15 @@
           },
           "secret": {
             "type": "string"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "The program's own account, if it has one."
+          },
+          "oldSecretUntil": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Until when the previous secret works too."
           }
         }
       },
@@ -55289,6 +55787,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "ownAccount": {
+            "type": "boolean",
+            "description": "Gives the program an account of its own, for the grant type client_credentials. Only for confidential programs. It can't be taken away again. Omit it to change nothing."
           }
         }
       },
@@ -64511,6 +65013,135 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "targetClassification": {
+        "additionalProperties": false,
+        "nullable": true,
+        "properties": {
+          "classifications": {
+            "additionalProperties": {
+              "items": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "type": "array",
+              "writeOnly": true
+            },
+            "type": "object",
+            "writeOnly": true
+          },
+          "issueType": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "projectKeyOrId": {
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "classifications"
+        ],
+        "type": "object",
+        "writeOnly": true
+      },
+      "targetMandatoryFields": {
+        "additionalProperties": false,
+        "nullable": true,
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MovedFieldValue"
+            },
+            "type": "object",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "type": "object",
+        "writeOnly": true
+      },
+      "targetStatus": {
+        "additionalProperties": false,
+        "nullable": true,
+        "properties": {
+          "statuses": {
+            "additionalProperties": {
+              "items": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "type": "array",
+              "writeOnly": true
+            },
+            "type": "object",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "statuses"
+        ],
+        "type": "object",
+        "writeOnly": true
+      },
+      "targetToSourcesMapping": {
+        "additionalProperties": false,
+        "properties": {
+          "inferClassificationDefaults": {
+            "type": "boolean",
+            "writeOnly": true
+          },
+          "inferFieldDefaults": {
+            "type": "boolean",
+            "writeOnly": true
+          },
+          "inferStatusDefaults": {
+            "type": "boolean",
+            "writeOnly": true
+          },
+          "inferSubtaskTypeDefault": {
+            "type": "boolean",
+            "writeOnly": true
+          },
+          "issueIdsOrKeys": {
+            "items": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "type": "array",
+            "writeOnly": true
+          },
+          "targetClassification": {
+            "items": {
+              "$ref": "#/components/schemas/targetClassification"
+            },
+            "nullable": true,
+            "type": "array",
+            "writeOnly": true
+          },
+          "targetMandatoryFields": {
+            "items": {
+              "$ref": "#/components/schemas/targetMandatoryFields"
+            },
+            "nullable": true,
+            "type": "array",
+            "writeOnly": true
+          },
+          "targetStatus": {
+            "items": {
+              "$ref": "#/components/schemas/targetStatus"
+            },
+            "nullable": true,
+            "type": "array",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "issueIdsOrKeys"
+        ],
         "type": "object"
       }
     }
